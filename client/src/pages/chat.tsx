@@ -41,14 +41,14 @@ export default function Chat({ user, onLogout }: ChatProps) {
   };
 
   return (
-    <div className="min-h-screen bg-whatsapp-bg flex flex-col">
+    <div className="min-h-screen bg-whatsapp-bg flex flex-col animate-fade-in">
       {/* App Header */}
-      <header className="bg-whatsapp-green text-white py-3 px-4 flex items-center justify-between shadow-sm">
+      <header className="bg-whatsapp-green text-white py-3 px-4 flex items-center justify-between shadow-sm animate-slide-in-left">
         <div className="flex items-center space-x-3">
           <MessageSquare className="w-6 h-6" />
           <h1 className="text-xl font-semibold">ChatFlow</h1>
         </div>
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-4 animate-slide-in-right">
           <span className="text-sm">{user.username}</span>
           <div className="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
             <User className="w-4 h-4" />
@@ -57,7 +57,7 @@ export default function Chat({ user, onLogout }: ChatProps) {
             onClick={handleLogout}
             variant="ghost"
             size="icon"
-            className="hover:bg-whatsapp-green-dark text-white"
+            className="hover:bg-whatsapp-green-dark text-white transform hover:scale-110 transition-all duration-200"
             disabled={logoutMutation.isPending}
           >
             <LogOut className="w-4 h-4" />
@@ -66,16 +66,20 @@ export default function Chat({ user, onLogout }: ChatProps) {
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        <ChatSidebar
-          conversations={conversations}
-          selectedConversationId={selectedUserId}
-          onConversationSelect={handleConversationSelect}
-          currentUserId={user.id}
-        />
-        <ChatArea
-          selectedUserId={selectedUserId}
-          currentUserId={user.id}
-        />
+        <div className="animate-slide-in-left animate-delay-200">
+          <ChatSidebar
+            conversations={conversations}
+            selectedConversationId={selectedUserId}
+            onConversationSelect={handleConversationSelect}
+            currentUserId={user.id}
+          />
+        </div>
+        <div className="animate-slide-in-right animate-delay-400">
+          <ChatArea
+            selectedUserId={selectedUserId}
+            currentUserId={user.id}
+          />
+        </div>
       </div>
     </div>
   );

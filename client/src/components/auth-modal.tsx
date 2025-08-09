@@ -18,6 +18,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }: AuthModalP
   const [isLogin, setIsLogin] = useState(true);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const { toast } = useToast();
 
   const authMutation = useMutation({
@@ -49,6 +50,14 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }: AuthModalP
     },
   });
 
+  const handleToggleMode = () => {
+    setIsTransitioning(true);
+    setTimeout(() => {
+      setIsLogin(!isLogin);
+      setIsTransitioning(false);
+    }, 150);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
@@ -64,61 +73,66 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }: AuthModalP
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md animate-scale-in">
         <DialogHeader>
-          <div className="flex items-center justify-center mb-4">
+          <div className="flex items-center justify-center mb-4 animate-fade-in">
             <div className="w-12 h-12 bg-whatsapp-green rounded-full flex items-center justify-center">
               <MessageSquare className="w-6 h-6 text-white" />
             </div>
           </div>
-          <DialogTitle className="text-center">
-            {isLogin ? "Sign In to ChatFlow" : "Create ChatFlow Account"}
-          </DialogTitle>
-          <p className="text-center text-whatsapp-text-secondary">
-            Enter your credentials to continue
-          </p>
+          <div className={`transition-all duration-300 ease-in-out ${isTransitioning ? 'opacity-0 transform translate-y-2' : 'opacity-100 transform translate-y-0'}`}>
+            <DialogTitle className="text-center animate-fade-in-up">
+              {isLogin ? "Sign In to ChatFlow" : "Create ChatFlow Account"}
+            </DialogTitle>
+            <p className="text-center text-whatsapp-text-secondary animate-fade-in-up animate-delay-200">
+              Enter your credentials to continue
+            </p>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="username">Username</Label>
-            <Input
-              id="username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter your username"
-              className="focus:ring-whatsapp-green focus:border-whatsapp-green"
-            />
-          </div>
-          <div>
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              className="focus:ring-whatsapp-green focus:border-whatsapp-green"
-            />
-          </div>
-          <Button
-            type="submit"
-            className="w-full bg-whatsapp-green hover:bg-whatsapp-green-dark"
-            disabled={authMutation.isPending}
-          >
-            {authMutation.isPending ? "Please wait..." : isLogin ? "Sign In" : "Sign Up"}
-          </Button>
-        </form>
+        <div className={`transition-all duration-300 ease-in-out ${isTransitioning ? 'opacity-0 transform translate-y-2' : 'opacity-100 transform translate-y-0'}`}>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="animate-slide-in-left">
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter your username"
+                className="focus:ring-whatsapp-green focus:border-whatsapp-green transition-all duration-200"
+              />
+            </div>
+            <div className="animate-slide-in-right">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="focus:ring-whatsapp-green focus:border-whatsapp-green transition-all duration-200"
+              />
+            </div>
+            <Button
+              type="submit"
+              className="w-full bg-whatsapp-green hover:bg-whatsapp-green-dark transform hover:scale-105 transition-all duration-200 animate-fade-in-up"
+              disabled={authMutation.isPending}
+            >
+              {authMutation.isPending ? "Please wait..." : isLogin ? "Sign In" : "Sign Up"}
+            </Button>
+          </form>
 
-        <div className="text-center">
-          <button
-            type="button"
-            onClick={() => setIsLogin(!isLogin)}
-            className="text-whatsapp-green hover:underline"
-          >
-            {isLogin ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
-          </button>
+          <div className="text-center animate-fade-in">
+            <button
+              type="button"
+              onClick={handleToggleMode}
+              className="text-whatsapp-green hover:underline transition-all duration-200 hover:scale-105"
+              disabled={isTransitioning}
+            >
+              {isLogin ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
+            </button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

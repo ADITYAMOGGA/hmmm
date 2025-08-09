@@ -10,7 +10,7 @@ export default function Landing({ onGetStarted, onSignIn }: LandingProps) {
   return (
     <div className="min-h-screen flex flex-col bg-whatsapp-bg">
       {/* Header */}
-      <header className="bg-whatsapp-green text-white py-4 px-6 shadow-sm">
+      <header className="bg-whatsapp-green text-white py-4 px-6 shadow-sm animate-slide-in-left">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <MessageSquare className="w-8 h-8" />
@@ -19,7 +19,7 @@ export default function Landing({ onGetStarted, onSignIn }: LandingProps) {
           <Button
             onClick={onSignIn}
             variant="secondary"
-            className="bg-white text-whatsapp-green hover:bg-gray-100"
+            className="bg-white text-whatsapp-green hover:bg-gray-100 animate-slide-in-right"
           >
             Sign In
           </Button>
@@ -30,25 +30,25 @@ export default function Landing({ onGetStarted, onSignIn }: LandingProps) {
       <main className="flex-1 flex items-center justify-center py-20 px-6">
         <div className="max-w-4xl mx-auto text-center">
           <div className="mb-8">
-            <MessageSquare className="w-20 h-20 text-whatsapp-green mb-6 mx-auto" />
-            <h2 className="text-5xl font-light mb-6 text-whatsapp-text">
+            <MessageSquare className="w-20 h-20 text-whatsapp-green mb-6 mx-auto animate-scale-in" />
+            <h2 className="text-5xl font-light mb-6 text-whatsapp-text animate-fade-in-up animate-delay-200">
               Modern. Secure. Seamless messaging.
             </h2>
-            <p className="text-xl text-whatsapp-text-secondary mb-8 max-w-2xl mx-auto">
+            <p className="text-xl text-whatsapp-text-secondary mb-8 max-w-2xl mx-auto animate-fade-in-up animate-delay-400">
               Experience the future of communication with ChatFlow. Beautiful design, real-time messaging, and intuitive user experience.
             </p>
           </div>
           
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
+          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16 animate-fade-in-up animate-delay-600">
             <Button
               onClick={onGetStarted}
-              className="bg-whatsapp-green text-white px-8 py-4 text-lg hover:bg-whatsapp-green-dark"
+              className="bg-whatsapp-green text-white px-8 py-4 text-lg hover:bg-whatsapp-green-dark transform hover:scale-105 transition-all duration-200"
             >
               Get Started
             </Button>
             <Button
               variant="outline"
-              className="border-whatsapp-green text-whatsapp-green px-8 py-4 text-lg hover:bg-whatsapp-green hover:text-white border-2"
+              className="border-whatsapp-green text-whatsapp-green px-8 py-4 text-lg hover:bg-whatsapp-green hover:text-white border-2 transform hover:scale-105 transition-all duration-200"
             >
               Learn More
             </Button>
