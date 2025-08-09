@@ -34,24 +34,13 @@ function buildSupabaseConnectionString() {
   return `postgresql://postgres:${dbPassword}@db.${projectRef}.supabase.co:5432/postgres`;
 }
 
-// For now, use the working Replit database while Supabase connection is being set up
-const replitDbUrl = `postgresql://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST}:${process.env.PGPORT}/${process.env.PGDATABASE}`;
-
-// Try Supabase first, but fallback to working Replit database
-let connectionString: string;
-
-if (process.env.SUPABASE_URL && process.env.DATABASE_URL) {
-  try {
-    connectionString = buildSupabaseConnectionString();
-    console.log('Attempting Supabase database connection...');
-  } catch (error) {
-    console.log('Supabase connection failed, using Replit database');
-    connectionString = replitDbUrl;
-  }
-} else {
-  console.log('Using Replit database (Supabase not fully configured)');
-  connectionString = replitDbUrl;
+// FORCE use of Supabase database ONLY
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL must be set to your Supabase connection string");
 }
+
+const connectionString = process.env.DATABASE_URL;
+console.log('FORCING Supabase database connection:', connectionString.split('@')[1]?.split('/')[0]);
 
 const client = postgres(connectionString, {
   max: 10,
