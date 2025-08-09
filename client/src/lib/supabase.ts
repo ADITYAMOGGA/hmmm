@@ -1,11 +1,6 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+// This file is not needed for the current architecture
+// The frontend communicates with the backend via REST API
+// Database operations are handled server-side only
 
-const connectionString = import.meta.env.VITE_DATABASE_URL || process.env.DATABASE_URL;
-
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not set");
-}
-
-const client = postgres(connectionString);
-export const db = drizzle(client);
+export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
