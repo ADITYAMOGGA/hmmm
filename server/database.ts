@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { User, InsertUser, Message, InsertMessage, Conversation, InsertConversation, UserProfile, InsertUserProfile, UserPreferences, InsertUserPreferences, BlockedUser, InsertBlockedUser } from "@shared/schema";
+import type { User, InsertUser, Message, InsertMessage, Conversation, InsertConversation, UserProfile, InsertUserProfile, UserPreferences, InsertUserPreferences, BlockedUser, InsertBlockedUser, FriendRequest, InsertFriendRequest, Friend, Notification, InsertNotification } from "@shared/schema";
 import { IStorage } from "./storage";
 import * as bcrypt from "bcryptjs";
 
@@ -168,6 +168,9 @@ export class DatabaseStorage implements IStorage {
 
   async getConversations(userId: string): Promise<any[]> {
     try {
+      // Get friends first to include them in conversations
+      const friends = await this.getFriends(userId);
+      
       // Get conversations where user is participant
       const { data: convs, error } = await supabase
         .from('conversations')
@@ -181,11 +184,14 @@ export class DatabaseStorage implements IStorage {
       }
 
       const result = [];
+      const conversationParticipants = new Set();
+      
+      // Process existing conversations
       for (const conv of convs || []) {
-        // Get the other participant
         const otherId = conv.participant1_id === userId ? conv.participant2_id : conv.participant1_id;
         if (!otherId) continue;
         
+        conversationParticipants.add(otherId);
         const otherUser = await this.getUser(otherId);
         if (!otherUser) continue;
 
@@ -222,6 +228,24 @@ export class DatabaseStorage implements IStorage {
           updated_at: conv.updated_at,
           unread_count: unreadCount
         });
+      }
+
+      // Add friends without conversations to the list
+      for (const friend of friends) {
+        if (!conversationParticipants.has(friend.id)) {
+          result.push({
+            id: `friend-${friend.id}`, // Temporary ID for friends without conversations
+            participant: {
+              id: friend.id,
+              username: friend.username,
+              last_seen: friend.last_seen,
+              is_online: friend.is_online
+            },
+            last_message: null,
+            updated_at: new Date().toISOString(), // Current time for sorting
+            unread_count: 0
+          });
+        }
       }
 
       return result;
@@ -456,6 +480,197 @@ export class DatabaseStorage implements IStorage {
       return !!data && !error;
     } catch (error) {
       return false;
+    }
+  }
+
+  async sendFriendRequest(senderId: string, receiverId: string, message?: string): Promise<FriendRequest> {
+    try {
+      const { data, error } = await supabase
+        .from('friend_requests')
+        .insert({
+          sender_id: senderId,
+          receiver_id: receiverId,
+          message: message || null
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('Failed to send friend request:', error);
+        throw error;
+      }
+      
+      return data as FriendRequest;
+    } catch (error) {
+      console.error('Failed to send friend request:', error);
+      throw error;
+    }
+  }
+
+  async getFriendRequests(userId: string): Promise<FriendRequest[]> {
+    try {
+      const { data, error } = await supabase
+        .from('friend_requests')
+        .select(`
+          *,
+          sender:users!friend_requests_sender_id_fkey (
+            id, username, created_at, last_seen, is_online
+          )
+        `)
+        .eq('receiver_id', userId)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+      
+      if (error) {
+        console.error('Failed to get friend requests:', error);
+        return [];
+      }
+      
+      return data as FriendRequest[];
+    } catch (error) {
+      console.error('Failed to get friend requests:', error);
+      return [];
+    }
+  }
+
+  async respondToFriendRequest(requestId: string, accept: boolean): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('friend_requests')
+        .update({ 
+          status: accept ? 'accepted' : 'rejected',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', requestId);
+      
+      if (error) {
+        console.error('Failed to respond to friend request:', error);
+        throw error;
+      }
+    } catch (error) {
+      console.error('Failed to respond to friend request:', error);
+      throw error;
+    }
+  }
+
+  async getFriends(userId: string): Promise<User[]> {
+    try {
+      const { data, error } = await supabase
+        .from('friends')
+        .select(`
+          user1_id,
+          user2_id,
+          user1:users!friends_user1_id_fkey (
+            id, username, created_at, last_seen, is_online
+          ),
+          user2:users!friends_user2_id_fkey (
+            id, username, created_at, last_seen, is_online
+          )
+        `)
+        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`);
+      
+      if (error) {
+        console.error('Failed to get friends:', error);
+        return [];
+      }
+      
+      // Extract the friend (not the current user) from each friendship
+      return (data || []).map(friendship => {
+        if (friendship.user1_id === userId) {
+          return friendship.user2;
+        } else {
+          return friendship.user1;
+        }
+      }).filter(Boolean) as User[];
+    } catch (error) {
+      console.error('Failed to get friends:', error);
+      return [];
+    }
+  }
+
+  async areFriends(user1Id: string, user2Id: string): Promise<boolean> {
+    try {
+      const { data, error } = await supabase
+        .from('friends')
+        .select('id')
+        .or(`and(user1_id.eq.${Math.min(user1Id, user2Id)},user2_id.eq.${Math.max(user1Id, user2Id)})`)
+        .single();
+      
+      return !!data && !error;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async getNotifications(userId: string): Promise<Notification[]> {
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      
+      if (error) {
+        console.error('Failed to get notifications:', error);
+        return [];
+      }
+      
+      return data as Notification[];
+    } catch (error) {
+      console.error('Failed to get notifications:', error);
+      return [];
+    }
+  }
+
+  async markNotificationAsRead(notificationId: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('id', notificationId);
+      
+      if (error) {
+        console.error('Failed to mark notification as read:', error);
+      }
+    } catch (error) {
+      console.error('Failed to mark notification as read:', error);
+    }
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', userId)
+        .eq('is_read', false);
+      
+      if (error) {
+        console.error('Failed to mark all notifications as read:', error);
+      }
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error);
+    }
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('is_read', false);
+      
+      if (error) {
+        console.error('Failed to get unread notification count:', error);
+        return 0;
+      }
+      
+      return data?.length || 0;
+    } catch (error) {
+      console.error('Failed to get unread notification count:', error);
+      return 0;
     }
   }
 }

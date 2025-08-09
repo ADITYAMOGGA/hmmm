@@ -68,6 +68,34 @@ export const blockedUsers = pgTable("blocked_users", {
   created_at: timestamp("created_at", { withTimezone: true }).default(sql`NOW()`),
 });
 
+export const friendRequests = pgTable("friend_requests", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  sender_id: uuid("sender_id").references(() => users.id, { onDelete: "cascade" }),
+  receiver_id: uuid("receiver_id").references(() => users.id, { onDelete: "cascade" }),
+  status: varchar("status", { length: 20 }).default("pending"),
+  message: text("message"),
+  created_at: timestamp("created_at", { withTimezone: true }).default(sql`NOW()`),
+  updated_at: timestamp("updated_at", { withTimezone: true }).default(sql`NOW()`),
+});
+
+export const friends = pgTable("friends", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  user1_id: uuid("user1_id").references(() => users.id, { onDelete: "cascade" }),
+  user2_id: uuid("user2_id").references(() => users.id, { onDelete: "cascade" }),
+  created_at: timestamp("created_at", { withTimezone: true }).default(sql`NOW()`),
+});
+
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  user_id: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  type: varchar("type", { length: 50 }),
+  title: varchar("title", { length: 255 }),
+  message: text("message"),
+  data: text("data"), // JSON string
+  is_read: boolean("is_read").default(false),
+  created_at: timestamp("created_at", { withTimezone: true }).default(sql`NOW()`),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password_hash: true,
@@ -101,6 +129,16 @@ export const insertBlockedUserSchema = createInsertSchema(blockedUsers).pick({
   blocked_id: true,
 });
 
+export const insertFriendRequestSchema = createInsertSchema(friendRequests).pick({
+  receiver_id: true,
+  message: true,
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  created_at: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
@@ -113,3 +151,8 @@ export type UserPreferences = typeof userPreferences.$inferSelect;
 export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
 export type BlockedUser = typeof blockedUsers.$inferSelect;
 export type InsertBlockedUser = z.infer<typeof insertBlockedUserSchema>;
+export type FriendRequest = typeof friendRequests.$inferSelect;
+export type InsertFriendRequest = z.infer<typeof insertFriendRequestSchema>;
+export type Friend = typeof friends.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;

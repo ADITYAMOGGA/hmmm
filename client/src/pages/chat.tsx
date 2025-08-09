@@ -18,6 +18,12 @@ export default function Chat({ user, onLogout }: ChatProps) {
   const [showSettings, setShowSettings] = useState(false);
   const queryClient = useQueryClient();
 
+  // Fetch unread notification count for badge
+  const { data: unreadCount } = useQuery<{ count: number }>({
+    queryKey: ["/api/notifications/unread-count"],
+    refetchInterval: 10000, // Check every 10 seconds
+  });
+
   const { data: conversations = [] } = useQuery<ConversationWithParticipant[]>({
     queryKey: ["/api/conversations"],
     refetchInterval: 5000, // Refresh conversations every 5 seconds
@@ -70,7 +76,7 @@ export default function Chat({ user, onLogout }: ChatProps) {
         </div>
         <div className="flex items-center space-x-4 animate-slide-in-right">
           <div 
-            className="flex items-center gap-2 px-3 py-1 rounded-full bg-white bg-opacity-20 hover:bg-opacity-30 cursor-pointer transition-colors"
+            className="relative flex items-center gap-2 px-3 py-1 rounded-full bg-white bg-opacity-20 hover:bg-opacity-30 cursor-pointer transition-colors"
             onClick={handleOpenSettings}
             title="Profile & Settings"
           >
@@ -78,6 +84,13 @@ export default function Chat({ user, onLogout }: ChatProps) {
               <User className="w-4 h-4" />
             </div>
             <span className="text-sm font-medium">{user.username}</span>
+            {unreadCount && unreadCount.count > 0 && (
+              <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
+                <span className="text-xs text-white font-bold">
+                  {unreadCount.count > 9 ? "9+" : unreadCount.count}
+                </span>
+              </div>
+            )}
           </div>
           <Button
             onClick={handleLogout}

@@ -30,7 +30,7 @@ import {
   Trash2,
   Camera
 } from "lucide-react";
-import type { UserProfile, UserPreferences, User as DbUser } from "@shared/schema";
+import type { UserProfile, UserPreferences, User as DbUser, FriendRequest, Notification } from "@shared/schema";
 
 interface SettingsProps {
   user: DbUser;
@@ -55,6 +55,21 @@ export default function Settings({ user, onBack }: SettingsProps) {
   // Fetch blocked users
   const { data: blockedUsers, isLoading: blockedLoading } = useQuery<DbUser[]>({
     queryKey: ["/api/blocked"],
+  });
+
+  // Fetch friend requests
+  const { data: friendRequests, isLoading: friendRequestsLoading } = useQuery<FriendRequest[]>({
+    queryKey: ["/api/friends/requests"],
+  });
+
+  // Fetch notifications
+  const { data: notifications, isLoading: notificationsLoading } = useQuery<Notification[]>({
+    queryKey: ["/api/notifications"],
+  });
+
+  // Fetch friends
+  const { data: friends, isLoading: friendsLoading } = useQuery<DbUser[]>({
+    queryKey: ["/api/friends"],
   });
 
   // Update profile mutation
@@ -120,6 +135,11 @@ export default function Settings({ user, onBack }: SettingsProps) {
     location: "",
   });
 
+  const [friendRequestForm, setFriendRequestForm] = useState({
+    receiverId: "",
+    message: "",
+  });
+
   useEffect(() => {
     if (profile) {
       setProfileForm({
@@ -143,6 +163,78 @@ export default function Settings({ user, onBack }: SettingsProps) {
 
   const handleUnblockUser = (userId: string) => {
     unblockUserMutation.mutate(userId);
+  };
+
+  // Send friend request mutation
+  const sendFriendRequestMutation = useMutation({
+    mutationFn: async (data: { receiver_id: string; message?: string }) => {
+      const response = await fetch("/api/friends/request", {
+        method: "POST",
+        body: JSON.stringify(data),
+        headers: { "Content-Type": "application/json" },
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/friends/requests"] });
+      setFriendRequestForm({ receiverId: "", message: "" });
+      toast({ title: "Friend request sent successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: error.message || "Failed to send friend request", variant: "destructive" });
+    },
+  });
+
+  // Respond to friend request mutation
+  const respondToFriendRequestMutation = useMutation({
+    mutationFn: async ({ requestId, accept }: { requestId: string; accept: boolean }) => {
+      const response = await fetch(`/api/friends/request/${requestId}`, {
+        method: "PUT",
+        body: JSON.stringify({ accept }),
+        headers: { "Content-Type": "application/json" },
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/friends/requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      toast({ title: "Friend request responded" });
+    },
+    onError: () => {
+      toast({ title: "Failed to respond to friend request", variant: "destructive" });
+    },
+  });
+
+  // Mark notification as read mutation
+  const markNotificationAsReadMutation = useMutation({
+    mutationFn: async (notificationId: string) => {
+      const response = await fetch(`/api/notifications/${notificationId}/read`, {
+        method: "PUT",
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const handleSendFriendRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!friendRequestForm.receiverId.trim()) return;
+    
+    sendFriendRequestMutation.mutate({
+      receiver_id: friendRequestForm.receiverId.trim(),
+      message: friendRequestForm.message.trim() || undefined,
+    });
+  };
+
+  const handleRespondToFriendRequest = (requestId: string, accept: boolean) => {
+    respondToFriendRequestMutation.mutate({ requestId, accept });
+  };
+
+  const handleMarkNotificationAsRead = (notificationId: string) => {
+    markNotificationAsReadMutation.mutate(notificationId);
   };
 
   if (profileLoading || preferencesLoading) {
@@ -211,6 +303,28 @@ export default function Settings({ user, onBack }: SettingsProps) {
                 <span className="font-medium">Privacy</span>
               </button>
               <button
+                onClick={() => setActiveSection("friends")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                  activeSection === "friends"
+                    ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
+              >
+                <User className="h-5 w-5" />
+                <span className="font-medium">Add Friends</span>
+              </button>
+              <button
+                onClick={() => setActiveSection("notifications")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                  activeSection === "notifications"
+                    ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
+              >
+                <Bell className="h-5 w-5" />
+                <span className="font-medium">Notifications</span>
+              </button>
+              <button
                 onClick={() => setActiveSection("blocked")}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
                   activeSection === "blocked"
@@ -253,14 +367,38 @@ export default function Settings({ user, onBack }: SettingsProps) {
                       <p className="text-xs text-gray-500">Username cannot be changed</p>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="display_name">Display Name</Label>
-                      <Input
-                        id="display_name"
-                        value={profileForm.display_name}
-                        onChange={(e) => setProfileForm(prev => ({ ...prev, display_name: e.target.value }))}
-                        placeholder="Your display name"
-                      />
+                      <Label htmlFor="user_id">User ID</Label>
+                      <div className="flex gap-2">
+                        <Input 
+                          id="user_id" 
+                          value={user.id} 
+                          disabled 
+                          className="bg-gray-100 dark:bg-gray-800 font-mono text-xs"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            navigator.clipboard.writeText(user.id);
+                            toast({ title: "User ID copied to clipboard" });
+                          }}
+                        >
+                          Copy
+                        </Button>
+                      </div>
+                      <p className="text-xs text-gray-500">Share this ID with friends to connect</p>
                     </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="display_name">Display Name</Label>
+                    <Input
+                      id="display_name"
+                      value={profileForm.display_name}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, display_name: e.target.value }))}
+                      placeholder="Your display name"
+                    />
                   </div>
 
                   <div className="space-y-2">
@@ -535,6 +673,255 @@ export default function Settings({ user, onBack }: SettingsProps) {
                 </div>
               </CardContent>
             </Card>
+            )}
+
+            {/* Add Friends Section */}
+            {activeSection === "friends" && (
+              <div className="space-y-6">
+                {/* Send Friend Request */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="h-5 w-5" />
+                      Add Friends
+                    </CardTitle>
+                    <CardDescription>
+                      Send friend requests using User ID
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <form onSubmit={handleSendFriendRequest} className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="friend_id">Friend's User ID</Label>
+                        <Input
+                          id="friend_id"
+                          value={friendRequestForm.receiverId}
+                          onChange={(e) => setFriendRequestForm(prev => ({ ...prev, receiverId: e.target.value }))}
+                          placeholder="Enter your friend's User ID"
+                          className="font-mono"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="friend_message">Message (Optional)</Label>
+                        <Textarea
+                          id="friend_message"
+                          value={friendRequestForm.message}
+                          onChange={(e) => setFriendRequestForm(prev => ({ ...prev, message: e.target.value }))}
+                          placeholder="Hi! Let's be friends!"
+                          rows={2}
+                        />
+                      </div>
+                      <Button 
+                        type="submit" 
+                        disabled={sendFriendRequestMutation.isPending || !friendRequestForm.receiverId.trim()}
+                        className="w-full"
+                      >
+                        {sendFriendRequestMutation.isPending ? "Sending..." : "Send Friend Request"}
+                      </Button>
+                    </form>
+                  </CardContent>
+                </Card>
+
+                {/* Incoming Friend Requests */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <MessageSquare className="h-5 w-5" />
+                      Friend Requests
+                    </CardTitle>
+                    <CardDescription>
+                      Respond to incoming friend requests
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {friendRequestsLoading ? (
+                      <div className="text-center py-8">
+                        <div className="w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                        <p className="text-gray-500">Loading friend requests...</p>
+                      </div>
+                    ) : friendRequests && friendRequests.length > 0 ? (
+                      <div className="space-y-3">
+                        {friendRequests.map((request: any) => (
+                          <div key={request.id} className="flex items-center justify-between p-4 border rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center">
+                                <span className="text-white font-medium">
+                                  {request.sender?.username?.charAt(0).toUpperCase()}
+                                </span>
+                              </div>
+                              <div>
+                                <p className="font-medium">{request.sender?.username}</p>
+                                {request.message && (
+                                  <p className="text-sm text-gray-600 dark:text-gray-400">{request.message}</p>
+                                )}
+                                <p className="text-xs text-gray-500">
+                                  {new Date(request.created_at).toLocaleDateString()}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleRespondToFriendRequest(request.id, false)}
+                                disabled={respondToFriendRequestMutation.isPending}
+                              >
+                                Reject
+                              </Button>
+                              <Button
+                                size="sm"
+                                onClick={() => handleRespondToFriendRequest(request.id, true)}
+                                disabled={respondToFriendRequestMutation.isPending}
+                              >
+                                Accept
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <MessageSquare className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-500">No friend requests</p>
+                        <p className="text-sm text-gray-400">Friend requests will appear here</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Current Friends */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="h-5 w-5" />
+                      Your Friends
+                    </CardTitle>
+                    <CardDescription>
+                      Friends you can chat with
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {friendsLoading ? (
+                      <div className="text-center py-8">
+                        <div className="w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                        <p className="text-gray-500">Loading friends...</p>
+                      </div>
+                    ) : friends && friends.length > 0 ? (
+                      <div className="space-y-3">
+                        {friends.map((friend) => (
+                          <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <div className="relative">
+                                <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center">
+                                  <span className="text-white font-medium">
+                                    {friend.username.charAt(0).toUpperCase()}
+                                  </span>
+                                </div>
+                                {friend.is_online && (
+                                  <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-medium">{friend.username}</p>
+                                <p className="text-sm text-gray-500">
+                                  {friend.is_online ? "Online" : "Offline"}
+                                </p>
+                              </div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                // Navigate to chat with friend
+                                onBack();
+                                // This would trigger conversation selection
+                              }}
+                            >
+                              Chat
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <User className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-500">No friends yet</p>
+                        <p className="text-sm text-gray-400">Add friends using their User ID</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Notifications Section */}
+            {activeSection === "notifications" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Bell className="h-5 w-5" />
+                    Notifications
+                  </CardTitle>
+                  <CardDescription>
+                    View and manage your notifications
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {notificationsLoading ? (
+                    <div className="text-center py-8">
+                      <div className="w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                      <p className="text-gray-500">Loading notifications...</p>
+                    </div>
+                  ) : notifications && notifications.length > 0 ? (
+                    <div className="space-y-3">
+                      {notifications.map((notification) => (
+                        <div 
+                          key={notification.id} 
+                          className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                            notification.is_read 
+                              ? "bg-gray-50 dark:bg-gray-800" 
+                              : "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"
+                          }`}
+                          onClick={() => !notification.is_read && handleMarkNotificationAsRead(notification.id)}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-medium">{notification.title}</h4>
+                                {!notification.is_read && (
+                                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                                )}
+                              </div>
+                              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                                {notification.message}
+                              </p>
+                              <p className="text-xs text-gray-500 mt-2">
+                                {new Date(notification.created_at).toLocaleString()}
+                              </p>
+                            </div>
+                            {notification.type === 'friend_request' && (
+                              <div className="ml-4">
+                                <Badge variant="secondary">Friend Request</Badge>
+                              </div>
+                            )}
+                            {notification.type === 'friend_accepted' && (
+                              <div className="ml-4">
+                                <Badge variant="default">Friend Accepted</Badge>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <Bell className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                      <p className="text-gray-500">No notifications</p>
+                      <p className="text-sm text-gray-400">Notifications will appear here</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             )}
 
             {/* Blocked Users Section */}

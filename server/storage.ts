@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Message, type InsertMessage, type Conversation, type InsertConversation, type UserProfile, type InsertUserProfile, type UserPreferences, type InsertUserPreferences, type BlockedUser, type InsertBlockedUser } from "@shared/schema";
+import { type User, type InsertUser, type Message, type InsertMessage, type Conversation, type InsertConversation, type UserProfile, type InsertUserProfile, type UserPreferences, type InsertUserPreferences, type BlockedUser, type InsertBlockedUser, type FriendRequest, type InsertFriendRequest, type Friend, type Notification, type InsertNotification } from "@shared/schema";
 import { randomUUID } from "crypto";
 import * as bcrypt from "bcryptjs";
 
@@ -34,6 +34,19 @@ export interface IStorage {
   unblockUser(blockerId: string, blockedId: string): Promise<void>;
   getBlockedUsers(userId: string): Promise<User[]>;
   isUserBlocked(blockerId: string, blockedId: string): Promise<boolean>;
+  
+  // Friend methods
+  sendFriendRequest(senderId: string, receiverId: string, message?: string): Promise<FriendRequest>;
+  getFriendRequests(userId: string): Promise<FriendRequest[]>;
+  respondToFriendRequest(requestId: string, accept: boolean): Promise<void>;
+  getFriends(userId: string): Promise<User[]>;
+  areFriends(user1Id: string, user2Id: string): Promise<boolean>;
+  
+  // Notification methods
+  getNotifications(userId: string): Promise<Notification[]>;
+  markNotificationAsRead(notificationId: string): Promise<void>;
+  markAllNotificationsAsRead(userId: string): Promise<void>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
 }
 
 export class MemStorage implements IStorage {

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertMessageSchema, insertUserProfileSchema, insertUserPreferencesSchema } from "@shared/schema";
+import { insertUserSchema, insertMessageSchema, insertUserProfileSchema, insertUserPreferencesSchema, insertFriendRequestSchema } from "@shared/schema";
 import * as bcrypt from "bcryptjs";
 import session from "express-session";
 import MemoryStore from "memorystore";
@@ -254,6 +254,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = (req.session as any).userId;
       const blockedUsers = await storage.getBlockedUsers(userId);
       res.json(blockedUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Friend request endpoints
+  app.post("/api/friends/request", requireAuth, async (req, res) => {
+    try {
+      const senderId = (req.session as any).userId;
+      const requestData = insertFriendRequestSchema.parse(req.body);
+      
+      // Check if users are already friends
+      const areFriends = await storage.areFriends(senderId, requestData.receiver_id);
+      if (areFriends) {
+        return res.status(400).json({ message: "You are already friends with this user" });
+      }
+      
+      const friendRequest = await storage.sendFriendRequest(senderId, requestData.receiver_id, requestData.message);
+      res.status(201).json(friendRequest);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid request data" });
+    }
+  });
+
+  app.get("/api/friends/requests", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const requests = await storage.getFriendRequests(userId);
+      res.json(requests);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.put("/api/friends/request/:requestId", requireAuth, async (req, res) => {
+    try {
+      const { requestId } = req.params;
+      const { accept } = req.body;
+      await storage.respondToFriendRequest(requestId, accept);
+      res.json({ message: accept ? "Friend request accepted" : "Friend request rejected" });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.get("/api/friends", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const friends = await storage.getFriends(userId);
+      res.json(friends);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Notification endpoints
+  app.get("/api/notifications", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const notifications = await storage.getNotifications(userId);
+      res.json(notifications);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.put("/api/notifications/:notificationId/read", requireAuth, async (req, res) => {
+    try {
+      const { notificationId } = req.params;
+      await storage.markNotificationAsRead(notificationId);
+      res.json({ message: "Notification marked as read" });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.put("/api/notifications/read-all", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      await storage.markAllNotificationsAsRead(userId);
+      res.json({ message: "All notifications marked as read" });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.get("/api/notifications/unread-count", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const count = await storage.getUnreadNotificationCount(userId);
+      res.json({ count });
     } catch (error) {
       res.status(500).json({ message: "Server error" });
     }
