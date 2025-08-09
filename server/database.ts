@@ -499,6 +499,9 @@ export class DatabaseStorage implements IStorage {
         console.error('Failed to send friend request:', error);
         throw error;
       }
+
+      // Create a notification for the receiver
+      await this.createNotification(receiverId, 'friend_request', `You have a new friend request!`);
       
       return data as FriendRequest;
     } catch (error) {
@@ -535,6 +538,19 @@ export class DatabaseStorage implements IStorage {
 
   async respondToFriendRequest(requestId: string, accept: boolean): Promise<void> {
     try {
+      // First get the friend request details
+      const { data: requestData, error: fetchError } = await supabase
+        .from('friend_requests')
+        .select('sender_id, receiver_id')
+        .eq('id', requestId)
+        .single();
+
+      if (fetchError || !requestData) {
+        console.error('Failed to fetch friend request:', fetchError);
+        throw fetchError || new Error('Friend request not found');
+      }
+
+      // Update the friend request status
       const { error } = await supabase
         .from('friend_requests')
         .update({ 
@@ -546,6 +562,11 @@ export class DatabaseStorage implements IStorage {
       if (error) {
         console.error('Failed to respond to friend request:', error);
         throw error;
+      }
+
+      // If accepted, create the friendship
+      if (accept) {
+        await this.createFriendship(requestData.sender_id, requestData.receiver_id);
       }
     } catch (error) {
       console.error('Failed to respond to friend request:', error);
@@ -671,6 +692,45 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Failed to get unread notification count:', error);
       return 0;
+    }
+  }
+
+  async createFriendship(user1Id: string, user2Id: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('friends')
+        .insert({
+          user1_id: user1Id,
+          user2_id: user2Id
+        });
+      
+      if (error) {
+        console.error('Failed to create friendship:', error);
+        throw error;
+      }
+    } catch (error) {
+      console.error('Failed to create friendship:', error);
+      throw error;
+    }
+  }
+
+  async createNotification(userId: string, type: string, message: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .insert({
+          user_id: userId,
+          type: type,
+          message: message
+        });
+      
+      if (error) {
+        console.error('Failed to create notification:', error);
+        // Don't throw error for notifications as they're not critical
+      }
+    } catch (error) {
+      console.error('Failed to create notification:', error);
+      // Don't throw error for notifications as they're not critical
     }
   }
 }

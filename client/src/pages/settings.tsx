@@ -57,19 +57,25 @@ export default function Settings({ user, onBack }: SettingsProps) {
     queryKey: ["/api/blocked"],
   });
 
-  // Fetch friend requests
+  // Fetch friend requests with real-time polling
   const { data: friendRequests, isLoading: friendRequestsLoading } = useQuery<FriendRequest[]>({
     queryKey: ["/api/friends/requests"],
+    refetchInterval: 2000, // Poll every 2 seconds for real-time updates
+    refetchIntervalInBackground: true,
   });
 
-  // Fetch notifications
+  // Fetch notifications with real-time polling
   const { data: notifications, isLoading: notificationsLoading } = useQuery<Notification[]>({
     queryKey: ["/api/notifications"],
+    refetchInterval: 3000, // Poll every 3 seconds for notifications
+    refetchIntervalInBackground: true,
   });
 
-  // Fetch friends
+  // Fetch friends with periodic refresh
   const { data: friends, isLoading: friendsLoading } = useQuery<DbUser[]>({
     queryKey: ["/api/friends"],
+    refetchInterval: 5000, // Poll every 5 seconds for friends list updates
+    refetchIntervalInBackground: true,
   });
 
   // Update profile mutation
@@ -177,6 +183,8 @@ export default function Settings({ user, onBack }: SettingsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/friends/requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/friends/requests/count"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       setFriendRequestForm({ receiverId: "", message: "" });
       toast({ title: "Friend request sent successfully" });
     },
@@ -197,6 +205,9 @@ export default function Settings({ user, onBack }: SettingsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/friends/requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/friends/requests/count"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
       queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       toast({ title: "Friend request responded" });

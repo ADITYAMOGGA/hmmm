@@ -18,10 +18,18 @@ export default function Chat({ user, onLogout }: ChatProps) {
   const [showSettings, setShowSettings] = useState(false);
   const queryClient = useQueryClient();
 
-  // Fetch unread notification count for badge
+  // Fetch unread notification count for badge with real-time polling
   const { data: unreadCount } = useQuery<{ count: number }>({
     queryKey: ["/api/notifications/unread-count"],
-    refetchInterval: 10000, // Check every 10 seconds
+    refetchInterval: 2000, // Check every 2 seconds for real-time updates
+    refetchIntervalInBackground: true,
+  });
+
+  // Fetch friend requests count for real-time badge
+  const { data: friendRequestCount } = useQuery<number>({
+    queryKey: ["/api/friends/requests/count"],
+    refetchInterval: 2000, // Check every 2 seconds for real-time updates
+    refetchIntervalInBackground: true,
   });
 
   const { data: conversations = [] } = useQuery<ConversationWithParticipant[]>({
@@ -84,10 +92,10 @@ export default function Chat({ user, onLogout }: ChatProps) {
               <User className="w-4 h-4" />
             </div>
             <span className="text-sm font-medium">{user.username}</span>
-            {unreadCount && unreadCount.count > 0 && (
+            {((unreadCount && unreadCount.count > 0) || (friendRequestCount && friendRequestCount > 0)) && (
               <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
                 <span className="text-xs text-white font-bold">
-                  {unreadCount.count > 9 ? "9+" : unreadCount.count}
+                  {((unreadCount?.count || 0) + (friendRequestCount || 0)) > 9 ? "9+" : (unreadCount?.count || 0) + (friendRequestCount || 0)}
                 </span>
               </div>
             )}

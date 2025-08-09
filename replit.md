@@ -5,6 +5,18 @@ This is a modern real-time messaging application called "ChatFlow" built with a 
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
+Real-time notifications: Friend requests should be received instantly and live.
+
+# Recent Changes
+
+## Migration from Replit Agent (August 2025)
+- ✓ Configured Supabase credentials for database connectivity
+- ✓ Resolved TypeScript errors in database layer
+- ✓ Implemented real-time friend request polling (2-second intervals)
+- ✓ Added friend request count endpoint and visual notifications
+- ✓ Enhanced friend request acceptance to properly create friendships
+- ✓ Added notification system for friend request alerts
+- ✓ Optimized query invalidation for instant UI updates
 
 # System Architecture
 

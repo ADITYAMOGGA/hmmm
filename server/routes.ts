@@ -288,6 +288,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/friends/requests/count", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const requests = await storage.getFriendRequests(userId);
+      res.json(requests.length);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
   app.put("/api/friends/request/:requestId", requireAuth, async (req, res) => {
     try {
       const { requestId } = req.params;
