@@ -512,6 +512,8 @@ export class DatabaseStorage implements IStorage {
 
   async getFriendRequests(userId: string): Promise<FriendRequest[]> {
     try {
+      console.log(`📥 Getting friend requests for user: ${userId}`);
+      
       const { data, error } = await supabase
         .from('friend_requests')
         .select(`
@@ -529,6 +531,11 @@ export class DatabaseStorage implements IStorage {
         return [];
       }
       
+      console.log(`📋 Found ${data?.length || 0} pending friend requests for user ${userId}`);
+      if (data && data.length > 0) {
+        console.log('Friend requests:', data.map(r => ({ id: r.id, status: r.status, sender_id: r.sender_id })));
+      }
+      
       return data as FriendRequest[];
     } catch (error) {
       console.error('Failed to get friend requests:', error);
@@ -538,10 +545,12 @@ export class DatabaseStorage implements IStorage {
 
   async respondToFriendRequest(requestId: string, accept: boolean): Promise<void> {
     try {
+      console.log(`🔄 Processing friend request ${requestId}, accept: ${accept}`);
+      
       // First get the friend request details
       const { data: requestData, error: fetchError } = await supabase
         .from('friend_requests')
-        .select('sender_id, receiver_id')
+        .select('sender_id, receiver_id, status')
         .eq('id', requestId)
         .single();
 
@@ -549,6 +558,8 @@ export class DatabaseStorage implements IStorage {
         console.error('Failed to fetch friend request:', fetchError);
         throw fetchError || new Error('Friend request not found');
       }
+
+      console.log(`📝 Friend request details:`, requestData);
 
       // Update the friend request status
       const { error } = await supabase
@@ -564,11 +575,15 @@ export class DatabaseStorage implements IStorage {
         throw error;
       }
 
+      console.log(`✅ Friend request status updated to: ${accept ? 'accepted' : 'rejected'}`);
+
       // If accepted, create the friendship and conversation
       if (accept) {
+        console.log(`👥 Creating friendship between ${requestData.sender_id} and ${requestData.receiver_id}`);
         await this.createFriendship(requestData.sender_id, requestData.receiver_id);
-        // Create conversation so friends appear in chat list immediately
+        console.log(`💬 Creating conversation between ${requestData.sender_id} and ${requestData.receiver_id}`);
         await this.createOrGetConversation(requestData.sender_id, requestData.receiver_id);
+        console.log(`🎉 Friendship and conversation created successfully`);
       }
     } catch (error) {
       console.error('Failed to respond to friend request:', error);
