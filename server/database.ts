@@ -6,27 +6,55 @@ import type { User, InsertUser, Message, InsertMessage, Conversation, InsertConv
 import { IStorage } from "./storage";
 import * as bcrypt from "bcryptjs";
 
-const connectionString = process.env.DATABASE_URL;
+// Build Supabase connection string from URL and credentials
+function buildSupabaseConnectionString() {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  
+  if (!supabaseUrl) {
+    throw new Error("SUPABASE_URL is not set");
+  }
 
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not set");
+  // Extract project reference from Supabase URL (e.g., https://abc123.supabase.co)
+  const projectMatch = supabaseUrl.match(/https:\/\/([^\.]+)\.supabase\.co/);
+  
+  if (!projectMatch) {
+    throw new Error("Invalid SUPABASE_URL format");
+  }
+  
+  const projectRef = projectMatch[1];
+  
+  // Use direct connection to Supabase PostgreSQL
+  // Format: postgresql://postgres:[password]@db.[project-ref].supabase.co:5432/postgres
+  const dbPassword = process.env.DATABASE_URL?.match(/postgres:([^@]+)@/)?.[1];
+  
+  if (!dbPassword) {
+    throw new Error("Could not extract database password from DATABASE_URL");
+  }
+  
+  return `postgresql://postgres:${dbPassword}@db.${projectRef}.supabase.co:5432/postgres`;
 }
 
-// Since Supabase connection has DNS issues from Replit environment,
-// use the working Replit PostgreSQL database instead
-const replitDbUrl = `postgresql://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST}:${process.env.PGPORT}/${process.env.PGDATABASE}`;
+// Try to use Supabase connection, fallback to provided DATABASE_URL
+let connectionString: string;
 
-// Use Replit database if available, otherwise fall back to provided DATABASE_URL
-const dbUrl = process.env.PGHOST ? replitDbUrl : connectionString;
+try {
+  connectionString = buildSupabaseConnectionString();
+  console.log('Using Supabase database connection');
+} catch (error) {
+  connectionString = process.env.DATABASE_URL || "";
+  if (!connectionString) {
+    throw new Error("Neither SUPABASE_URL nor DATABASE_URL is properly configured");
+  }
+  console.log('Using provided DATABASE_URL');
+}
 
-console.log('Using database:', dbUrl.split('@')[1]?.split('/')[0] || 'unknown');
-
-const client = postgres(dbUrl, {
+const client = postgres(connectionString, {
   max: 10,
   idle_timeout: 20,
   connect_timeout: 10,
   prepare: false,
-  onnotice: () => {} // Disable notices
+  onnotice: () => {}, // Disable notices
+  ssl: { rejectUnauthorized: false }
 });
 
 export const db = drizzle(client);
