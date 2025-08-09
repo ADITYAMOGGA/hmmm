@@ -10,7 +10,7 @@ export default function Landing({ onGetStarted, onSignIn }: LandingProps) {
   return (
     <div className="min-h-screen flex flex-col bg-whatsapp-bg">
       {/* Header */}
-      <header className="bg-gradient-to-r from-whatsapp-green to-whatsapp-blue text-white py-4 px-6 shadow-lg">
+      <header className="bg-whatsapp-green text-white py-4 px-6 shadow-sm">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <MessageSquare className="w-8 h-8" />

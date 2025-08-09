@@ -43,7 +43,7 @@ export default function Chat({ user, onLogout }: ChatProps) {
   return (
     <div className="min-h-screen bg-whatsapp-bg flex flex-col">
       {/* App Header */}
-      <header className="bg-gradient-to-r from-whatsapp-green to-whatsapp-blue text-white py-3 px-4 flex items-center justify-between shadow-lg">
+      <header className="bg-whatsapp-green text-white py-3 px-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center space-x-3">
           <MessageSquare className="w-6 h-6" />
           <h1 className="text-xl font-semibold">ChatFlow</h1>
