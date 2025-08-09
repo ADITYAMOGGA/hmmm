@@ -12,7 +12,16 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is not set");
 }
 
-const client = postgres(connectionString);
+// Configure postgres client with retry and timeout settings
+const client = postgres(connectionString, {
+  max: 10,
+  idle_timeout: 20,
+  connect_timeout: 10,
+  prepare: false,
+  onnotice: () => {}, // Disable notices
+  ssl: { rejectUnauthorized: false }
+});
+
 export const db = drizzle(client);
 
 export class DatabaseStorage implements IStorage {
