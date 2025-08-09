@@ -197,24 +197,39 @@ export default function Settings({ user, onBack }: SettingsProps) {
   // Respond to friend request mutation
   const respondToFriendRequestMutation = useMutation({
     mutationFn: async ({ requestId, accept }: { requestId: string; accept: boolean }) => {
+      console.log(`🔄 Sending ${accept ? 'accept' : 'reject'} request for ID: ${requestId}`);
+      
       const response = await fetch(`/api/friends/request/${requestId}`, {
         method: "PUT",
         body: JSON.stringify({ accept }),
         headers: { "Content-Type": "application/json" },
       });
-      return response.json();
+      
+      console.log(`📡 Response status: ${response.status}`);
+      
+      if (!response.ok) {
+        const errorData = await response.text();
+        console.error(`❌ Request failed: ${response.status} - ${errorData}`);
+        throw new Error(`Request failed: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      console.log(`✅ Request successful:`, result);
+      return result;
     },
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
+      console.log(`🎉 Friend request ${variables.accept ? 'accepted' : 'rejected'} successfully`);
       queryClient.invalidateQueries({ queryKey: ["/api/friends/requests"] });
       queryClient.invalidateQueries({ queryKey: ["/api/friends/requests/count"] });
       queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications/unread-count"] });
-      toast({ title: "Friend request responded" });
+      toast({ title: `Friend request ${variables.accept ? 'accepted' : 'rejected'}` });
     },
-    onError: () => {
-      toast({ title: "Failed to respond to friend request", variant: "destructive" });
+    onError: (error: any, variables) => {
+      console.error(`💥 Failed to ${variables.accept ? 'accept' : 'reject'} friend request:`, error);
+      toast({ title: `Failed to ${variables.accept ? 'accept' : 'reject'} friend request`, variant: "destructive" });
     },
   });
 
