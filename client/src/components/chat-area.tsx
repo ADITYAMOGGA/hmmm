@@ -94,7 +94,7 @@ export default function ChatArea({ selectedUserId, currentUserId }: ChatAreaProp
     : `last seen ${formatTimestamp(currentConversation?.participant.last_seen || "")}`;
 
   return (
-    <div className="flex-1 flex flex-col bg-whatsapp-chat-bg chat-background min-w-0">
+    <div className="flex-1 flex flex-col bg-whatsapp-chat-bg chat-background min-w-0 h-full">
       {/* Chat Header */}
       <div className="bg-whatsapp-bg border-b border-whatsapp-border p-4 flex items-center space-x-3">
         <div className="w-10 h-10 bg-whatsapp-green rounded-full flex items-center justify-center">
@@ -118,6 +118,16 @@ export default function ChatArea({ selectedUserId, currentUserId }: ChatAreaProp
       <div className="flex-1 overflow-y-auto p-4 space-y-4 chat-scroll">
         {messages.map((msg) => {
           const isSent = msg.sender_id === currentUserId;
+          
+          // Debug logging for message attribution
+          console.log(`🔍 Message Debug:`, {
+            messageId: msg.id,
+            senderId: msg.sender_id,
+            currentUserId: currentUserId,
+            isSent: isSent,
+            content: msg.content.substring(0, 30) + '...',
+            timestamp: msg.created_at
+          });
           
           return (
             <div
