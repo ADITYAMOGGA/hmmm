@@ -461,7 +461,7 @@ export class DatabaseStorage implements IStorage {
         return [];
       }
       
-      return (data || []).map(item => item.users).filter(Boolean) as User[];
+      return (data || []).map(item => item.users as any).filter(Boolean) as User[];
     } catch (error) {
       console.error('Failed to get blocked users:', error);
       return [];
@@ -577,9 +577,9 @@ export class DatabaseStorage implements IStorage {
       // Extract the friend (not the current user) from each friendship
       return (data || []).map(friendship => {
         if (friendship.user1_id === userId) {
-          return friendship.user2;
+          return friendship.user2 as any;
         } else {
-          return friendship.user1;
+          return friendship.user1 as any;
         }
       }).filter(Boolean) as User[];
     } catch (error) {
@@ -593,7 +593,7 @@ export class DatabaseStorage implements IStorage {
       const { data, error } = await supabase
         .from('friends')
         .select('id')
-        .or(`and(user1_id.eq.${Math.min(user1Id, user2Id)},user2_id.eq.${Math.max(user1Id, user2Id)})`)
+        .or(`and(user1_id.eq.${user1Id},user2_id.eq.${user2Id}),and(user1_id.eq.${user2Id},user2_id.eq.${user1Id})`)
         .single();
       
       return !!data && !error;
