@@ -20,7 +20,7 @@ export default function ChatArea({ selectedUserId, currentUserId }: ChatAreaProp
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: ["/api/messages", selectedUserId],
     enabled: !!selectedUserId,
-    refetchInterval: 2000, // Poll for new messages every 2 seconds
+    refetchInterval: 500, // Poll for new messages every 500ms for instant messaging
   });
 
   const { data: selectedUser } = useQuery<UserType>({

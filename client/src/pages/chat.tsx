@@ -21,14 +21,14 @@ export default function Chat({ user, onLogout }: ChatProps) {
   // Fetch unread notification count for badge with real-time polling
   const { data: unreadCount } = useQuery<{ count: number }>({
     queryKey: ["/api/notifications/unread-count"],
-    refetchInterval: 2000, // Check every 2 seconds for real-time updates
+    refetchInterval: 500, // Check every 500ms for instant updates
     refetchIntervalInBackground: true,
   });
 
   // Fetch friend requests count for real-time badge
   const { data: friendRequestCount } = useQuery<number>({
     queryKey: ["/api/friends/requests/count"],
-    refetchInterval: 2000, // Check every 2 seconds for real-time updates
+    refetchInterval: 500, // Check every 500ms for instant updates
     refetchIntervalInBackground: true,
   });
 

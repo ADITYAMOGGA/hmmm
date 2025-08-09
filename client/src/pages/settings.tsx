@@ -61,14 +61,14 @@ export default function Settings({ user, onBack }: SettingsProps) {
   // Fetch friend requests with real-time polling
   const { data: friendRequests, isLoading: friendRequestsLoading } = useQuery<FriendRequest[]>({
     queryKey: ["/api/friends/requests"],
-    refetchInterval: 2000, // Poll every 2 seconds for real-time updates
+    refetchInterval: 500, // Poll every 500ms for instant updates
     refetchIntervalInBackground: true,
   });
 
   // Fetch notifications with real-time polling
   const { data: notifications, isLoading: notificationsLoading } = useQuery<Notification[]>({
     queryKey: ["/api/notifications"],
-    refetchInterval: 3000, // Poll every 3 seconds for notifications
+    refetchInterval: 500, // Poll every 500ms for instant notifications
     refetchIntervalInBackground: true,
   });
 

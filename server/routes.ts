@@ -302,10 +302,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { requestId } = req.params;
       const { accept } = req.body;
+      
+      console.log(`🔄 Processing friend request ${requestId}, accept: ${accept}`);
+      
       await storage.respondToFriendRequest(requestId, accept);
+      
+      console.log(`✅ Friend request ${accept ? 'accepted' : 'rejected'} successfully`);
       res.json({ message: accept ? "Friend request accepted" : "Friend request rejected" });
     } catch (error) {
-      res.status(500).json({ message: "Server error" });
+      console.error('❌ Error responding to friend request:', error);
+      res.status(500).json({ message: "Server error", error: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 
