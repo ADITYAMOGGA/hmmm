@@ -3,7 +3,7 @@ import type { User, InsertUser, Message, InsertMessage, Conversation, InsertConv
 import { IStorage } from "./storage";
 import * as bcrypt from "bcryptjs";
 
-// Initialize Supabase client with ONLY project URL and anon key
+// Initialize Supabase client with URL and anon key
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 
@@ -11,239 +11,287 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY must be set");
 }
 
-console.log('🚀 USING SUPABASE CLIENT ONLY:', supabaseUrl);
+console.log('🚀 CONNECTING TO SUPABASE:', supabaseUrl);
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', id)
-      .single();
-    
-    if (error) {
-      console.log('User not found:', error.message);
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', id)
+        .single();
+      
+      if (error) {
+        console.log('User not found:', error.message);
+        return undefined;
+      }
+      
+      return data as User;
+    } catch (error) {
+      console.log('User not found:', error);
       return undefined;
     }
-    
-    return data as User;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('username', username)
-      .single();
-    
-    if (error) {
-      console.log('User not found:', error.message);
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .eq('username', username)
+        .single();
+      
+      if (error) {
+        console.log('User not found:', error.message);
+        return undefined;
+      }
+      
+      return data as User;
+    } catch (error) {
+      console.log('User not found:', error);
       return undefined;
     }
-    
-    return data as User;
   }
 
   async createUser(user: InsertUser): Promise<User> {
     const hashedPassword = await bcrypt.hash(user.password_hash, 10);
     
-    console.log('🆕 CREATING USER IN SUPABASE:', user.username);
+    console.log('🆕 CREATING USER:', user.username);
     
-    const { data, error } = await supabase
-      .from('users')
-      .insert({
-        username: user.username,
-        password_hash: hashedPassword
-      })
-      .select()
-      .single();
-    
-    if (error) {
-      console.error('❌ SUPABASE INSERT FAILED:', error);
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .insert({
+          username: user.username,
+          password_hash: hashedPassword
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('❌ USER CREATION FAILED:', error);
+        throw error;
+      }
+      
+      console.log('✅ USER CREATED:', data.username);
+      return data as User;
+    } catch (error) {
+      console.error('❌ USER CREATION FAILED:', error);
       throw error;
     }
-    
-    console.log('✅ USER CREATED IN SUPABASE:', data.username);
-    return data as User;
   }
 
   async updateUserStatus(id: string, is_online: boolean): Promise<void> {
-    const { error } = await supabase
-      .from('users')
-      .update({ 
-        is_online,
-        last_seen: is_online ? undefined : new Date().toISOString()
-      })
-      .eq('id', id);
-    
-    if (error) {
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ 
+          is_online,
+          last_seen: is_online ? undefined : new Date().toISOString()
+        })
+        .eq('id', id);
+      
+      if (error) {
+        console.error('Failed to update user status:', error);
+      }
+    } catch (error) {
       console.error('Failed to update user status:', error);
     }
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {
-    const { data, error } = await supabase
-      .from('messages')
-      .insert({
-        sender_id: message.sender_id,
-        receiver_id: message.receiver_id,
-        content: message.content
-      })
-      .select()
-      .single();
-    
-    if (error) {
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          sender_id: message.sender_id || null,
+          receiver_id: message.receiver_id || null,
+          content: message.content
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('Failed to create message:', error);
+        throw error;
+      }
+      
+      // Update or create conversation
+      if (message.sender_id && message.receiver_id) {
+        await this.createOrGetConversation(message.sender_id, message.receiver_id);
+      }
+      
+      return data as Message;
+    } catch (error) {
       console.error('Failed to create message:', error);
       throw error;
     }
-    
-    // Update or create conversation
-    if (message.sender_id && message.receiver_id) {
-      await this.createOrGetConversation(message.sender_id, message.receiver_id);
-    }
-    
-    return data as Message;
   }
 
   async getMessages(senderId: string, receiverId: string, limit = 50): Promise<Message[]> {
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .or(`and(sender_id.eq.${senderId},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${senderId})`)
-      .order('created_at', { ascending: true })
-      .limit(limit);
-    
-    if (error) {
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('*')
+        .or(`and(sender_id.eq.${senderId},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${senderId})`)
+        .order('created_at', { ascending: true })
+        .limit(limit);
+      
+      if (error) {
+        console.error('Failed to get messages:', error);
+        return [];
+      }
+      
+      return data as Message[];
+    } catch (error) {
       console.error('Failed to get messages:', error);
       return [];
     }
-    
-    return data as Message[];
   }
 
   async markMessageAsRead(messageId: string): Promise<void> {
-    const { error } = await supabase
-      .from('messages')
-      .update({ is_read: true })
-      .eq('id', messageId);
-    
-    if (error) {
+    try {
+      const { error } = await supabase
+        .from('messages')
+        .update({ is_read: true })
+        .eq('id', messageId);
+      
+      if (error) {
+        console.error('Failed to mark message as read:', error);
+      }
+    } catch (error) {
       console.error('Failed to mark message as read:', error);
     }
   }
 
   async getConversations(userId: string): Promise<any[]> {
-    // Get conversations where user is participant
-    const { data: convs, error } = await supabase
-      .from('conversations')
-      .select('*')
-      .or(`participant1_id.eq.${userId},participant2_id.eq.${userId}`)
-      .order('updated_at', { ascending: false });
+    try {
+      // Get conversations where user is participant
+      const { data: convs, error } = await supabase
+        .from('conversations')
+        .select('*')
+        .or(`participant1_id.eq.${userId},participant2_id.eq.${userId}`)
+        .order('updated_at', { ascending: false });
 
-    if (error) {
+      if (error) {
+        console.error('Failed to get conversations:', error);
+        return [];
+      }
+
+      const result = [];
+      for (const conv of convs || []) {
+        // Get the other participant
+        const otherId = conv.participant1_id === userId ? conv.participant2_id : conv.participant1_id;
+        if (!otherId) continue;
+        
+        const otherUser = await this.getUser(otherId);
+        if (!otherUser) continue;
+
+        // Get last message if exists
+        let lastMessage = undefined;
+        if (conv.last_message_id) {
+          const { data: msgData } = await supabase
+            .from('messages')
+            .select('*')
+            .eq('id', conv.last_message_id)
+            .single();
+          lastMessage = msgData;
+        }
+
+        // Count unread messages
+        const { data: unreadData } = await supabase
+          .from('messages')
+          .select('id')
+          .eq('sender_id', otherId)
+          .eq('receiver_id', userId)
+          .eq('is_read', false);
+        
+        const unreadCount = unreadData?.length || 0;
+
+        result.push({
+          id: conv.id,
+          participant: {
+            id: otherUser.id,
+            username: otherUser.username,
+            last_seen: otherUser.last_seen,
+            is_online: otherUser.is_online
+          },
+          last_message: lastMessage,
+          updated_at: conv.updated_at,
+          unread_count: unreadCount
+        });
+      }
+
+      return result;
+    } catch (error) {
       console.error('Failed to get conversations:', error);
       return [];
     }
-
-    const result = [];
-    for (const conv of convs || []) {
-      // Get the other participant
-      const otherId = conv.participant1_id === userId ? conv.participant2_id : conv.participant1_id;
-      if (!otherId) continue;
-      
-      const otherUser = await this.getUser(otherId);
-      if (!otherUser) continue;
-
-      // Get last message if exists
-      let lastMessage = undefined;
-      if (conv.last_message_id) {
-        const { data: msgData } = await supabase
-          .from('messages')
-          .select('*')
-          .eq('id', conv.last_message_id)
-          .single();
-        lastMessage = msgData;
-      }
-
-      // Count unread messages
-      const { data: unreadData } = await supabase
-        .from('messages')
-        .select('id')
-        .eq('sender_id', otherId)
-        .eq('receiver_id', userId)
-        .eq('is_read', false);
-      
-      const unreadCount = unreadData?.length || 0;
-
-      result.push({
-        id: conv.id,
-        participant: {
-          id: otherUser.id,
-          username: otherUser.username,
-          last_seen: otherUser.last_seen,
-          is_online: otherUser.is_online
-        },
-        last_message: lastMessage,
-        updated_at: conv.updated_at,
-        unread_count: unreadCount
-      });
-    }
-
-    return result;
   }
 
   async createOrGetConversation(participant1Id: string, participant2Id: string): Promise<Conversation> {
-    // Check if conversation exists
-    const { data: existing } = await supabase
-      .from('conversations')
-      .select('*')
-      .or(`and(participant1_id.eq.${participant1Id},participant2_id.eq.${participant2Id}),and(participant1_id.eq.${participant2Id},participant2_id.eq.${participant1Id})`)
-      .single();
-
-    if (existing) {
-      // Update timestamp
-      const { data: updated } = await supabase
+    try {
+      // Check if conversation exists
+      const { data: existing } = await supabase
         .from('conversations')
-        .update({ updated_at: new Date().toISOString() })
-        .eq('id', existing.id)
+        .select('*')
+        .or(`and(participant1_id.eq.${participant1Id},participant2_id.eq.${participant2Id}),and(participant1_id.eq.${participant2Id},participant2_id.eq.${participant1Id})`)
+        .single();
+
+      if (existing) {
+        // Update timestamp
+        const { data: updated } = await supabase
+          .from('conversations')
+          .update({ updated_at: new Date().toISOString() })
+          .eq('id', existing.id)
+          .select()
+          .single();
+        
+        return updated as Conversation;
+      }
+
+      // Create new conversation
+      const { data, error } = await supabase
+        .from('conversations')
+        .insert({
+          participant1_id: participant1Id,
+          participant2_id: participant2Id
+        })
         .select()
         .single();
-      
-      return updated as Conversation;
-    }
 
-    // Create new conversation
-    const { data, error } = await supabase
-      .from('conversations')
-      .insert({
-        participant1_id: participant1Id,
-        participant2_id: participant2Id
-      })
-      .select()
-      .single();
+      if (error) {
+        console.error('Failed to create conversation:', error);
+        throw error;
+      }
 
-    if (error) {
+      return data as Conversation;
+    } catch (error) {
       console.error('Failed to create conversation:', error);
       throw error;
     }
-
-    return data as Conversation;
   }
 
   async searchUsers(query: string, currentUserId: string): Promise<User[]> {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .ilike('username', `%${query}%`)
-      .neq('id', currentUserId)
-      .limit(10);
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .ilike('username', `%${query}%`)
+        .neq('id', currentUserId)
+        .limit(10);
 
-    if (error) {
+      if (error) {
+        console.error('Failed to search users:', error);
+        return [];
+      }
+
+      return data as User[];
+    } catch (error) {
       console.error('Failed to search users:', error);
       return [];
     }
-
-    return data as User[];
   }
 }
