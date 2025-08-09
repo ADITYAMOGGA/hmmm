@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Message, type InsertMessage, type Conversation, type InsertConversation } from "@shared/schema";
+import { type User, type InsertUser, type Message, type InsertMessage, type Conversation, type InsertConversation, type UserProfile, type InsertUserProfile, type UserPreferences, type InsertUserPreferences, type BlockedUser, type InsertBlockedUser } from "@shared/schema";
 import { randomUUID } from "crypto";
 import * as bcrypt from "bcryptjs";
 
@@ -20,6 +20,20 @@ export interface IStorage {
   
   // Search
   searchUsers(query: string, currentUserId: string): Promise<User[]>;
+  
+  // Profile methods
+  getUserProfile(userId: string): Promise<UserProfile | undefined>;
+  updateUserProfile(userId: string, profile: Partial<InsertUserProfile>): Promise<UserProfile>;
+  
+  // Preferences methods  
+  getUserPreferences(userId: string): Promise<UserPreferences | undefined>;
+  updateUserPreferences(userId: string, preferences: Partial<InsertUserPreferences>): Promise<UserPreferences>;
+  
+  // Block methods
+  blockUser(blockerId: string, blockedId: string): Promise<void>;
+  unblockUser(blockerId: string, blockedId: string): Promise<void>;
+  getBlockedUsers(userId: string): Promise<User[]>;
+  isUserBlocked(blockerId: string, blockedId: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {

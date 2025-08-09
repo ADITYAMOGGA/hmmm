@@ -29,6 +29,45 @@ export const conversations = pgTable("conversations", {
   updated_at: timestamp("updated_at", { withTimezone: true }).default(sql`NOW()`),
 });
 
+export const userProfiles = pgTable("user_profiles", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  user_id: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).unique(),
+  display_name: varchar("display_name", { length: 100 }),
+  bio: text("bio"),
+  avatar_url: text("avatar_url"),
+  phone: varchar("phone", { length: 20 }),
+  email: varchar("email", { length: 255 }),
+  location: varchar("location", { length: 100 }),
+  birth_date: timestamp("birth_date"),
+  created_at: timestamp("created_at", { withTimezone: true }).default(sql`NOW()`),
+  updated_at: timestamp("updated_at", { withTimezone: true }).default(sql`NOW()`),
+});
+
+export const userPreferences = pgTable("user_preferences", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  user_id: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).unique(),
+  theme: varchar("theme", { length: 20 }).default("light"),
+  language: varchar("language", { length: 10 }).default("en"),
+  notifications_enabled: boolean("notifications_enabled").default(true),
+  message_notifications: boolean("message_notifications").default(true),
+  sound_enabled: boolean("sound_enabled").default(true),
+  read_receipts: boolean("read_receipts").default(true),
+  last_seen_privacy: varchar("last_seen_privacy", { length: 20 }).default("everyone"),
+  profile_photo_privacy: varchar("profile_photo_privacy", { length: 20 }).default("everyone"),
+  auto_download_photos: boolean("auto_download_photos").default(true),
+  auto_download_videos: boolean("auto_download_videos").default(false),
+  font_size: varchar("font_size", { length: 10 }).default("medium"),
+  created_at: timestamp("created_at", { withTimezone: true }).default(sql`NOW()`),
+  updated_at: timestamp("updated_at", { withTimezone: true }).default(sql`NOW()`),
+});
+
+export const blockedUsers = pgTable("blocked_users", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  blocker_id: uuid("blocker_id").references(() => users.id, { onDelete: "cascade" }),
+  blocked_id: uuid("blocked_id").references(() => users.id, { onDelete: "cascade" }),
+  created_at: timestamp("created_at", { withTimezone: true }).default(sql`NOW()`),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password_hash: true,
@@ -45,9 +84,32 @@ export const insertConversationSchema = createInsertSchema(conversations).pick({
   participant2_id: true,
 });
 
+export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+});
+
+export const insertUserPreferencesSchema = createInsertSchema(userPreferences).omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+});
+
+export const insertBlockedUserSchema = createInsertSchema(blockedUsers).pick({
+  blocker_id: true,
+  blocked_id: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
 export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Conversation = typeof conversations.$inferSelect;
+export type UserProfile = typeof userProfiles.$inferSelect;
+export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+export type UserPreferences = typeof userPreferences.$inferSelect;
+export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
+export type BlockedUser = typeof blockedUsers.$inferSelect;
+export type InsertBlockedUser = z.infer<typeof insertBlockedUserSchema>;

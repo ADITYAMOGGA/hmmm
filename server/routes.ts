@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertMessageSchema } from "@shared/schema";
+import { insertUserSchema, insertMessageSchema, insertUserProfileSchema, insertUserPreferencesSchema } from "@shared/schema";
 import * as bcrypt from "bcryptjs";
 import session from "express-session";
 import MemoryStore from "memorystore";
@@ -177,6 +177,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = (req.session as any).userId;
       const conversations = await storage.getConversations(userId);
       res.json(conversations);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Profile endpoints
+  app.get("/api/profile", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const profile = await storage.getUserProfile(userId);
+      res.json(profile || {});
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.put("/api/profile", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const profileData = insertUserProfileSchema.partial().parse(req.body);
+      const profile = await storage.updateUserProfile(userId, profileData);
+      res.json(profile);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid profile data" });
+    }
+  });
+
+  // Preferences endpoints
+  app.get("/api/preferences", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const preferences = await storage.getUserPreferences(userId);
+      res.json(preferences || {});
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.put("/api/preferences", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const preferencesData = insertUserPreferencesSchema.partial().parse(req.body);
+      const preferences = await storage.updateUserPreferences(userId, preferencesData);
+      res.json(preferences);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid preferences data" });
+    }
+  });
+
+  // Block endpoints
+  app.post("/api/block/:userId", requireAuth, async (req, res) => {
+    try {
+      const blockerId = (req.session as any).userId;
+      const blockedId = req.params.userId;
+      await storage.blockUser(blockerId, blockedId);
+      res.json({ message: "User blocked successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.delete("/api/block/:userId", requireAuth, async (req, res) => {
+    try {
+      const blockerId = (req.session as any).userId;
+      const blockedId = req.params.userId;
+      await storage.unblockUser(blockerId, blockedId);
+      res.json({ message: "User unblocked successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.get("/api/blocked", requireAuth, async (req, res) => {
+    try {
+      const userId = (req.session as any).userId;
+      const blockedUsers = await storage.getBlockedUsers(userId);
+      res.json(blockedUsers);
     } catch (error) {
       res.status(500).json({ message: "Server error" });
     }

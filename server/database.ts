@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { User, InsertUser, Message, InsertMessage, Conversation, InsertConversation } from "@shared/schema";
+import type { User, InsertUser, Message, InsertMessage, Conversation, InsertConversation, UserProfile, InsertUserProfile, UserPreferences, InsertUserPreferences, BlockedUser, InsertBlockedUser } from "@shared/schema";
 import { IStorage } from "./storage";
 import * as bcrypt from "bcryptjs";
 
@@ -292,6 +292,170 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Failed to search users:', error);
       return [];
+    }
+  }
+
+  async getUserProfile(userId: string): Promise<UserProfile | undefined> {
+    try {
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .single();
+      
+      if (error) {
+        console.log('Profile not found:', error.message);
+        return undefined;
+      }
+      
+      return data as UserProfile;
+    } catch (error) {
+      console.log('Profile not found:', error);
+      return undefined;
+    }
+  }
+
+  async updateUserProfile(userId: string, profile: Partial<InsertUserProfile>): Promise<UserProfile> {
+    try {
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .upsert({
+          user_id: userId,
+          ...profile,
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('Failed to update profile:', error);
+        throw error;
+      }
+      
+      return data as UserProfile;
+    } catch (error) {
+      console.error('Failed to update profile:', error);
+      throw error;
+    }
+  }
+
+  async getUserPreferences(userId: string): Promise<UserPreferences | undefined> {
+    try {
+      const { data, error } = await supabase
+        .from('user_preferences')
+        .select('*')
+        .eq('user_id', userId)
+        .single();
+      
+      if (error) {
+        console.log('Preferences not found:', error.message);
+        return undefined;
+      }
+      
+      return data as UserPreferences;
+    } catch (error) {
+      console.log('Preferences not found:', error);
+      return undefined;
+    }
+  }
+
+  async updateUserPreferences(userId: string, preferences: Partial<InsertUserPreferences>): Promise<UserPreferences> {
+    try {
+      const { data, error } = await supabase
+        .from('user_preferences')
+        .upsert({
+          user_id: userId,
+          ...preferences,
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('Failed to update preferences:', error);
+        throw error;
+      }
+      
+      return data as UserPreferences;
+    } catch (error) {
+      console.error('Failed to update preferences:', error);
+      throw error;
+    }
+  }
+
+  async blockUser(blockerId: string, blockedId: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('blocked_users')
+        .insert({
+          blocker_id: blockerId,
+          blocked_id: blockedId
+        });
+      
+      if (error) {
+        console.error('Failed to block user:', error);
+        throw error;
+      }
+    } catch (error) {
+      console.error('Failed to block user:', error);
+      throw error;
+    }
+  }
+
+  async unblockUser(blockerId: string, blockedId: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('blocked_users')
+        .delete()
+        .eq('blocker_id', blockerId)
+        .eq('blocked_id', blockedId);
+      
+      if (error) {
+        console.error('Failed to unblock user:', error);
+        throw error;
+      }
+    } catch (error) {
+      console.error('Failed to unblock user:', error);
+      throw error;
+    }
+  }
+
+  async getBlockedUsers(userId: string): Promise<User[]> {
+    try {
+      const { data, error } = await supabase
+        .from('blocked_users')
+        .select(`
+          blocked_id,
+          users!blocked_users_blocked_id_fkey (
+            id, username, created_at, last_seen, is_online
+          )
+        `)
+        .eq('blocker_id', userId);
+      
+      if (error) {
+        console.error('Failed to get blocked users:', error);
+        return [];
+      }
+      
+      return (data || []).map(item => item.users).filter(Boolean) as User[];
+    } catch (error) {
+      console.error('Failed to get blocked users:', error);
+      return [];
+    }
+  }
+
+  async isUserBlocked(blockerId: string, blockedId: string): Promise<boolean> {
+    try {
+      const { data, error } = await supabase
+        .from('blocked_users')
+        .select('id')
+        .eq('blocker_id', blockerId)
+        .eq('blocked_id', blockedId)
+        .single();
+      
+      return !!data && !error;
+    } catch (error) {
+      return false;
     }
   }
 }

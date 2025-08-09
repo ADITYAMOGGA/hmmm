@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { MessageSquare, User, LogOut } from "lucide-react";
+import { MessageSquare, User, LogOut, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { ConversationWithParticipant, AuthUser } from "@/types/chat";
 import ChatSidebar from "@/components/chat-sidebar";
 import ChatArea from "@/components/chat-area";
+import SettingsPage from "./settings";
 
 interface ChatProps {
   user: AuthUser;
@@ -14,6 +15,7 @@ interface ChatProps {
 
 export default function Chat({ user, onLogout }: ChatProps) {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: conversations = [] } = useQuery<ConversationWithParticipant[]>({
@@ -40,6 +42,24 @@ export default function Chat({ user, onLogout }: ChatProps) {
     setSelectedUserId(userId);
   };
 
+  const handleOpenSettings = () => {
+    setShowSettings(true);
+  };
+
+  const handleCloseSettings = () => {
+    setShowSettings(false);
+  };
+
+  // Show settings page if requested
+  if (showSettings) {
+    return (
+      <SettingsPage 
+        user={user} 
+        onBack={handleCloseSettings}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-whatsapp-bg flex flex-col animate-fade-in">
       {/* App Header */}
@@ -50,7 +70,20 @@ export default function Chat({ user, onLogout }: ChatProps) {
         </div>
         <div className="flex items-center space-x-4 animate-slide-in-right">
           <span className="text-sm">{user.username}</span>
-          <div className="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+          <Button
+            onClick={handleOpenSettings}
+            variant="ghost"
+            size="icon"
+            className="hover:bg-whatsapp-green-dark text-white transform hover:scale-110 transition-all duration-200"
+            title="Settings"
+          >
+            <Settings className="w-4 h-4" />
+          </Button>
+          <div 
+            className="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center cursor-pointer hover:bg-opacity-30 transition-colors"
+            onClick={handleOpenSettings}
+            title="Profile & Settings"
+          >
             <User className="w-4 h-4" />
           </div>
           <Button
@@ -59,6 +92,7 @@ export default function Chat({ user, onLogout }: ChatProps) {
             size="icon"
             className="hover:bg-whatsapp-green-dark text-white transform hover:scale-110 transition-all duration-200"
             disabled={logoutMutation.isPending}
+            title="Logout"
           >
             <LogOut className="w-4 h-4" />
           </Button>
