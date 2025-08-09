@@ -54,7 +54,7 @@ export default function Chat({ user, onLogout }: ChatProps) {
   if (showSettings) {
     return (
       <SettingsPage 
-        user={user} 
+        user={user as any} 
         onBack={handleCloseSettings}
       />
     );
@@ -69,22 +69,15 @@ export default function Chat({ user, onLogout }: ChatProps) {
           <h1 className="text-xl font-semibold">ChatFlow</h1>
         </div>
         <div className="flex items-center space-x-4 animate-slide-in-right">
-          <span className="text-sm">{user.username}</span>
-          <Button
-            onClick={handleOpenSettings}
-            variant="ghost"
-            size="icon"
-            className="hover:bg-whatsapp-green-dark text-white transform hover:scale-110 transition-all duration-200"
-            title="Settings"
-          >
-            <Settings className="w-4 h-4" />
-          </Button>
           <div 
-            className="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center cursor-pointer hover:bg-opacity-30 transition-colors"
+            className="flex items-center gap-2 px-3 py-1 rounded-full bg-white bg-opacity-20 hover:bg-opacity-30 cursor-pointer transition-colors"
             onClick={handleOpenSettings}
             title="Profile & Settings"
           >
-            <User className="w-4 h-4" />
+            <div className="w-8 h-8 bg-white bg-opacity-30 rounded-full flex items-center justify-center">
+              <User className="w-4 h-4" />
+            </div>
+            <span className="text-sm font-medium">{user.username}</span>
           </div>
           <Button
             onClick={handleLogout}

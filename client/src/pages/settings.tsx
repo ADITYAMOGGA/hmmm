@@ -40,6 +40,7 @@ interface SettingsProps {
 export default function Settings({ user, onBack }: SettingsProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [activeSection, setActiveSection] = useState("profile");
 
   // Fetch user profile
   const { data: profile, isLoading: profileLoading } = useQuery<UserProfile>({
@@ -58,11 +59,14 @@ export default function Settings({ user, onBack }: SettingsProps) {
 
   // Update profile mutation
   const updateProfileMutation = useMutation({
-    mutationFn: (data: Partial<UserProfile>) => apiRequest("/api/profile", {
-      method: "PUT",
-      body: JSON.stringify(data),
-      headers: { "Content-Type": "application/json" },
-    }),
+    mutationFn: async (data: Partial<UserProfile>) => {
+      const response = await fetch("/api/profile", {
+        method: "PUT",
+        body: JSON.stringify(data),
+        headers: { "Content-Type": "application/json" },
+      });
+      return response.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
       toast({ title: "Profile updated successfully" });
@@ -74,11 +78,14 @@ export default function Settings({ user, onBack }: SettingsProps) {
 
   // Update preferences mutation
   const updatePreferencesMutation = useMutation({
-    mutationFn: (data: Partial<UserPreferences>) => apiRequest("/api/preferences", {
-      method: "PUT",
-      body: JSON.stringify(data),
-      headers: { "Content-Type": "application/json" },
-    }),
+    mutationFn: async (data: Partial<UserPreferences>) => {
+      const response = await fetch("/api/preferences", {
+        method: "PUT",
+        body: JSON.stringify(data),
+        headers: { "Content-Type": "application/json" },
+      });
+      return response.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/preferences"] });
       toast({ title: "Preferences updated successfully" });
@@ -90,9 +97,12 @@ export default function Settings({ user, onBack }: SettingsProps) {
 
   // Unblock user mutation
   const unblockUserMutation = useMutation({
-    mutationFn: (userId: string) => apiRequest(`/api/block/${userId}`, {
-      method: "DELETE",
-    }),
+    mutationFn: async (userId: string) => {
+      const response = await fetch(`/api/block/${userId}`, {
+        method: "DELETE",
+      });
+      return response.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/blocked"] });
       toast({ title: "User unblocked successfully" });
@@ -152,38 +162,73 @@ export default function Settings({ user, onBack }: SettingsProps) {
     <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 dark:from-gray-900 dark:to-gray-800">
       <div className="container mx-auto px-4 py-6 max-w-4xl">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-6">
-          <Button variant="ghost" size="icon" onClick={onBack}>
+        <div className="flex items-center gap-4 mb-8">
+          <Button variant="ghost" size="icon" onClick={onBack} className="hover:bg-purple-100 dark:hover:bg-purple-900">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Settings</h1>
             <p className="text-gray-600 dark:text-gray-300">Manage your account and preferences</p>
           </div>
         </div>
 
-        <Tabs defaultValue="profile" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="profile" className="flex items-center gap-2">
-              <User className="h-4 w-4" />
-              Profile
-            </TabsTrigger>
-            <TabsTrigger value="preferences" className="flex items-center gap-2">
-              <SettingsIcon className="h-4 w-4" />
-              Preferences
-            </TabsTrigger>
-            <TabsTrigger value="privacy" className="flex items-center gap-2">
-              <Shield className="h-4 w-4" />
-              Privacy
-            </TabsTrigger>
-            <TabsTrigger value="blocked" className="flex items-center gap-2">
-              <UserX className="h-4 w-4" />
-              Blocked
-            </TabsTrigger>
-          </TabsList>
+        {/* Side Navigation Layout */}
+        <div className="flex gap-8 min-h-[600px]">
+          {/* Left Sidebar Navigation */}
+          <div className="w-64 flex-shrink-0">
+            <nav className="space-y-2">
+              <button
+                onClick={() => setActiveSection("profile")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                  activeSection === "profile"
+                    ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
+              >
+                <User className="h-5 w-5" />
+                <span className="font-medium">Profile</span>
+              </button>
+              <button
+                onClick={() => setActiveSection("preferences")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                  activeSection === "preferences"
+                    ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
+              >
+                <SettingsIcon className="h-5 w-5" />
+                <span className="font-medium">Preferences</span>
+              </button>
+              <button
+                onClick={() => setActiveSection("privacy")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                  activeSection === "privacy"
+                    ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
+              >
+                <Shield className="h-5 w-5" />
+                <span className="font-medium">Privacy</span>
+              </button>
+              <button
+                onClick={() => setActiveSection("blocked")}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${
+                  activeSection === "blocked"
+                    ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
+              >
+                <UserX className="h-5 w-5" />
+                <span className="font-medium">Blocked Users</span>
+              </button>
+            </nav>
+          </div>
 
-          {/* Profile Tab */}
-          <TabsContent value="profile" className="space-y-6">
+          {/* Right Content Area */}
+          <div className="flex-1">
+
+            {/* Profile Section */}
+            {activeSection === "profile" && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -271,10 +316,11 @@ export default function Settings({ user, onBack }: SettingsProps) {
                 </form>
               </CardContent>
             </Card>
-          </TabsContent>
+            )}
 
-          {/* Preferences Tab */}
-          <TabsContent value="preferences" className="space-y-6">
+            {/* Preferences Section */}
+            {activeSection === "preferences" && (
+              <div className="space-y-6">
             {/* Theme Settings */}
             <Card>
               <CardHeader>
@@ -421,10 +467,11 @@ export default function Settings({ user, onBack }: SettingsProps) {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+              </div>
+            )}
 
-          {/* Privacy Tab */}
-          <TabsContent value="privacy" className="space-y-6">
+            {/* Privacy Section */}
+            {activeSection === "privacy" && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -488,10 +535,10 @@ export default function Settings({ user, onBack }: SettingsProps) {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+            )}
 
-          {/* Blocked Users Tab */}
-          <TabsContent value="blocked" className="space-y-6">
+            {/* Blocked Users Section */}
+            {activeSection === "blocked" && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -545,8 +592,9 @@ export default function Settings({ user, onBack }: SettingsProps) {
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
-        </Tabs>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
