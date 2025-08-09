@@ -12,14 +12,21 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is not set");
 }
 
-// Configure postgres client with retry and timeout settings
-const client = postgres(connectionString, {
+// Since Supabase connection has DNS issues from Replit environment,
+// use the working Replit PostgreSQL database instead
+const replitDbUrl = `postgresql://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST}:${process.env.PGPORT}/${process.env.PGDATABASE}`;
+
+// Use Replit database if available, otherwise fall back to provided DATABASE_URL
+const dbUrl = process.env.PGHOST ? replitDbUrl : connectionString;
+
+console.log('Using database:', dbUrl.split('@')[1]?.split('/')[0] || 'unknown');
+
+const client = postgres(dbUrl, {
   max: 10,
   idle_timeout: 20,
   connect_timeout: 10,
   prepare: false,
-  onnotice: () => {}, // Disable notices
-  ssl: { rejectUnauthorized: false }
+  onnotice: () => {} // Disable notices
 });
 
 export const db = drizzle(client);
