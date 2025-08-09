@@ -1,137 +1,153 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
-import { users, messages, conversations } from "@shared/schema";
-import { eq, and, or, desc, ilike } from "drizzle-orm";
+import { createClient } from '@supabase/supabase-js';
 import type { User, InsertUser, Message, InsertMessage, Conversation, InsertConversation } from "@shared/schema";
 import { IStorage } from "./storage";
 import * as bcrypt from "bcryptjs";
 
-// Build Supabase connection string from URL and credentials
-function buildSupabaseConnectionString() {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  
-  if (!supabaseUrl) {
-    throw new Error("SUPABASE_URL is not set");
-  }
+// Initialize Supabase client with ONLY project URL and anon key
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 
-  // Extract project reference from Supabase URL (e.g., https://abc123.supabase.co)
-  const projectMatch = supabaseUrl.match(/https:\/\/([^\.]+)\.supabase\.co/);
-  
-  if (!projectMatch) {
-    throw new Error("Invalid SUPABASE_URL format");
-  }
-  
-  const projectRef = projectMatch[1];
-  
-  // Use direct connection to Supabase PostgreSQL
-  // Format: postgresql://postgres:[password]@db.[project-ref].supabase.co:5432/postgres
-  const dbPassword = process.env.DATABASE_URL?.match(/postgres:([^@]+)@/)?.[1];
-  
-  if (!dbPassword) {
-    throw new Error("Could not extract database password from DATABASE_URL");
-  }
-  
-  return `postgresql://postgres:${dbPassword}@db.${projectRef}.supabase.co:5432/postgres`;
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY must be set");
 }
 
-// FORCE use of Supabase database ONLY
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL must be set to your Supabase connection string");
-}
-
-const connectionString = process.env.DATABASE_URL;
-console.log('FORCING Supabase database connection:', connectionString.split('@')[1]?.split('/')[0]);
-
-const client = postgres(connectionString, {
-  max: 10,
-  idle_timeout: 20,
-  connect_timeout: 10,
-  prepare: false,
-  onnotice: () => {}, // Disable notices
-  ssl: { rejectUnauthorized: false }
-});
-
-export const db = drizzle(client);
+console.log('🚀 USING SUPABASE CLIENT ONLY:', supabaseUrl);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
-    return result[0];
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', id)
+      .single();
+    
+    if (error) {
+      console.log('User not found:', error.message);
+      return undefined;
+    }
+    
+    return data as User;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const result = await db.select().from(users).where(eq(users.username, username)).limit(1);
-    return result[0];
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('username', username)
+      .single();
+    
+    if (error) {
+      console.log('User not found:', error.message);
+      return undefined;
+    }
+    
+    return data as User;
   }
 
   async createUser(user: InsertUser): Promise<User> {
     const hashedPassword = await bcrypt.hash(user.password_hash, 10);
-    const result = await db.insert(users).values({
-      username: user.username,
-      password_hash: hashedPassword
-    }).returning();
-    return result[0];
+    
+    console.log('🆕 CREATING USER IN SUPABASE:', user.username);
+    
+    const { data, error } = await supabase
+      .from('users')
+      .insert({
+        username: user.username,
+        password_hash: hashedPassword
+      })
+      .select()
+      .single();
+    
+    if (error) {
+      console.error('❌ SUPABASE INSERT FAILED:', error);
+      throw error;
+    }
+    
+    console.log('✅ USER CREATED IN SUPABASE:', data.username);
+    return data as User;
   }
 
   async updateUserStatus(id: string, is_online: boolean): Promise<void> {
-    await db.update(users)
-      .set({ 
+    const { error } = await supabase
+      .from('users')
+      .update({ 
         is_online,
-        last_seen: is_online ? undefined : new Date()
+        last_seen: is_online ? undefined : new Date().toISOString()
       })
-      .where(eq(users.id, id));
+      .eq('id', id);
+    
+    if (error) {
+      console.error('Failed to update user status:', error);
+    }
   }
 
   async createMessage(message: InsertMessage): Promise<Message> {
-    const result = await db.insert(messages).values({
-      sender_id: message.sender_id,
-      receiver_id: message.receiver_id,
-      content: message.content
-    }).returning();
+    const { data, error } = await supabase
+      .from('messages')
+      .insert({
+        sender_id: message.sender_id,
+        receiver_id: message.receiver_id,
+        content: message.content
+      })
+      .select()
+      .single();
+    
+    if (error) {
+      console.error('Failed to create message:', error);
+      throw error;
+    }
     
     // Update or create conversation
     if (message.sender_id && message.receiver_id) {
       await this.createOrGetConversation(message.sender_id, message.receiver_id);
     }
     
-    return result[0];
+    return data as Message;
   }
 
   async getMessages(senderId: string, receiverId: string, limit = 50): Promise<Message[]> {
-    const result = await db.select()
-      .from(messages)
-      .where(
-        or(
-          and(eq(messages.sender_id, senderId), eq(messages.receiver_id, receiverId)),
-          and(eq(messages.sender_id, receiverId), eq(messages.receiver_id, senderId))
-        )
-      )
-      .orderBy(desc(messages.created_at))
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*')
+      .or(`and(sender_id.eq.${senderId},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${senderId})`)
+      .order('created_at', { ascending: true })
       .limit(limit);
     
-    return result.reverse(); // Return in ascending order
+    if (error) {
+      console.error('Failed to get messages:', error);
+      return [];
+    }
+    
+    return data as Message[];
   }
 
   async markMessageAsRead(messageId: string): Promise<void> {
-    await db.update(messages)
-      .set({ is_read: true })
-      .where(eq(messages.id, messageId));
+    const { error } = await supabase
+      .from('messages')
+      .update({ is_read: true })
+      .eq('id', messageId);
+    
+    if (error) {
+      console.error('Failed to mark message as read:', error);
+    }
   }
 
   async getConversations(userId: string): Promise<any[]> {
     // Get conversations where user is participant
-    const convs = await db.select()
-      .from(conversations)
-      .where(
-        or(
-          eq(conversations.participant1_id, userId),
-          eq(conversations.participant2_id, userId)
-        )
-      )
-      .orderBy(desc(conversations.updated_at));
+    const { data: convs, error } = await supabase
+      .from('conversations')
+      .select('*')
+      .or(`participant1_id.eq.${userId},participant2_id.eq.${userId}`)
+      .order('updated_at', { ascending: false });
+
+    if (error) {
+      console.error('Failed to get conversations:', error);
+      return [];
+    }
 
     const result = [];
-    for (const conv of convs) {
+    for (const conv of convs || []) {
       // Get the other participant
       const otherId = conv.participant1_id === userId ? conv.participant2_id : conv.participant1_id;
       if (!otherId) continue;
@@ -142,24 +158,23 @@ export class DatabaseStorage implements IStorage {
       // Get last message if exists
       let lastMessage = undefined;
       if (conv.last_message_id) {
-        const msgResult = await db.select()
-          .from(messages)
-          .where(eq(messages.id, conv.last_message_id))
-          .limit(1);
-        lastMessage = msgResult[0];
+        const { data: msgData } = await supabase
+          .from('messages')
+          .select('*')
+          .eq('id', conv.last_message_id)
+          .single();
+        lastMessage = msgData;
       }
 
       // Count unread messages
-      const unreadResult = await db.select()
-        .from(messages)
-        .where(
-          and(
-            eq(messages.sender_id, otherId),
-            eq(messages.receiver_id, userId),
-            eq(messages.is_read, false)
-          )
-        );
-      const unreadCount = unreadResult.length;
+      const { data: unreadData } = await supabase
+        .from('messages')
+        .select('id')
+        .eq('sender_id', otherId)
+        .eq('receiver_id', userId)
+        .eq('is_read', false);
+      
+      const unreadCount = unreadData?.length || 0;
 
       result.push({
         id: conv.id,
@@ -180,45 +195,55 @@ export class DatabaseStorage implements IStorage {
 
   async createOrGetConversation(participant1Id: string, participant2Id: string): Promise<Conversation> {
     // Check if conversation exists
-    const existing = await db.select()
-      .from(conversations)
-      .where(
-        or(
-          and(eq(conversations.participant1_id, participant1Id), eq(conversations.participant2_id, participant2Id)),
-          and(eq(conversations.participant1_id, participant2Id), eq(conversations.participant2_id, participant1Id))
-        )
-      )
-      .limit(1);
+    const { data: existing } = await supabase
+      .from('conversations')
+      .select('*')
+      .or(`and(participant1_id.eq.${participant1Id},participant2_id.eq.${participant2Id}),and(participant1_id.eq.${participant2Id},participant2_id.eq.${participant1Id})`)
+      .single();
 
-    if (existing[0]) {
+    if (existing) {
       // Update timestamp
-      await db.update(conversations)
-        .set({ updated_at: new Date() })
-        .where(eq(conversations.id, existing[0].id));
-      return existing[0];
+      const { data: updated } = await supabase
+        .from('conversations')
+        .update({ updated_at: new Date().toISOString() })
+        .eq('id', existing.id)
+        .select()
+        .single();
+      
+      return updated as Conversation;
     }
 
     // Create new conversation
-    const result = await db.insert(conversations).values({
-      participant1_id: participant1Id,
-      participant2_id: participant2Id
-    }).returning();
+    const { data, error } = await supabase
+      .from('conversations')
+      .insert({
+        participant1_id: participant1Id,
+        participant2_id: participant2Id
+      })
+      .select()
+      .single();
 
-    return result[0];
+    if (error) {
+      console.error('Failed to create conversation:', error);
+      throw error;
+    }
+
+    return data as Conversation;
   }
 
   async searchUsers(query: string, currentUserId: string): Promise<User[]> {
-    const result = await db.select()
-      .from(users)
-      .where(
-        and(
-          ilike(users.username, `%${query}%`),
-          eq(users.id, currentUserId) // NOT equal - we need to implement NOT
-        )
-      )
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .ilike('username', `%${query}%`)
+      .neq('id', currentUserId)
       .limit(10);
 
-    // Filter out current user manually since drizzle doesn't have a clean NOT operator
-    return result.filter(user => user.id !== currentUserId);
+    if (error) {
+      console.error('Failed to search users:', error);
+      return [];
+    }
+
+    return data as User[];
   }
 }
