@@ -66,7 +66,7 @@ export default function Chat({ user, onLogout }: ChatProps) {
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        <div className="animate-slide-in-left animate-delay-200">
+        <div className="animate-slide-in-left animate-delay-200 flex-shrink-0">
           <ChatSidebar
             conversations={conversations}
             selectedConversationId={selectedUserId}
@@ -74,7 +74,7 @@ export default function Chat({ user, onLogout }: ChatProps) {
             currentUserId={user.id}
           />
         </div>
-        <div className="animate-slide-in-right animate-delay-400">
+        <div className="animate-slide-in-right animate-delay-400 flex-1 min-w-0">
           <ChatArea
             selectedUserId={selectedUserId}
             currentUserId={user.id}

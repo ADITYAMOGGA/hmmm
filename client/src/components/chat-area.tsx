@@ -68,13 +68,16 @@ export default function ChatArea({ selectedUserId, currentUserId }: ChatAreaProp
 
   if (!selectedUserId) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-whatsapp-chat-bg chat-background">
-        <div className="text-center text-whatsapp-text-secondary">
-          <div className="w-24 h-24 bg-whatsapp-green bg-opacity-20 rounded-full flex items-center justify-center mx-auto mb-4">
-            <User className="w-12 h-12 text-whatsapp-green" />
+      <div className="flex-1 flex items-center justify-center bg-whatsapp-chat-bg chat-background min-w-0">
+        <div className="text-center text-whatsapp-text-secondary max-w-md px-8">
+          <div className="w-32 h-32 bg-whatsapp-green bg-opacity-20 rounded-full flex items-center justify-center mx-auto mb-6">
+            <User className="w-16 h-16 text-whatsapp-green" />
           </div>
-          <h3 className="text-xl font-medium mb-2">Welcome to ChatFlow</h3>
-          <p>Select a conversation to start messaging</p>
+          <h3 className="text-2xl font-semibold mb-4 text-whatsapp-text">Welcome to ChatFlow</h3>
+          <p className="text-lg mb-6">Select a conversation to start messaging</p>
+          <p className="text-sm text-whatsapp-text-secondary">
+            Search for users above to start a new conversation or continue an existing one.
+          </p>
         </div>
       </div>
     );
@@ -91,7 +94,7 @@ export default function ChatArea({ selectedUserId, currentUserId }: ChatAreaProp
     : `last seen ${formatTimestamp(currentConversation?.participant.last_seen || "")}`;
 
   return (
-    <div className="flex-1 flex flex-col bg-whatsapp-chat-bg chat-background">
+    <div className="flex-1 flex flex-col bg-whatsapp-chat-bg chat-background min-w-0">
       {/* Chat Header */}
       <div className="bg-whatsapp-bg border-b border-whatsapp-border p-4 flex items-center space-x-3">
         <div className="w-10 h-10 bg-whatsapp-green rounded-full flex items-center justify-center">

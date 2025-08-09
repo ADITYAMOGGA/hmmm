@@ -51,9 +51,9 @@ export default function ChatSidebar({
     : conversations;
 
   return (
-    <div className="w-full md:w-1/3 lg:w-1/4 bg-white border-r border-whatsapp-border flex flex-col h-full">
+    <div className="w-full md:w-96 lg:w-80 xl:w-96 bg-white border-r border-whatsapp-border flex flex-col h-full min-w-0">
       {/* Search */}
-      <div className="p-4 border-b border-whatsapp-border">
+      <div className="p-4 border-b border-whatsapp-border bg-white">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-whatsapp-text-secondary w-4 h-4" />
           <Input
@@ -61,7 +61,7 @@ export default function ChatSidebar({
             placeholder="Search or start new chat"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 border-whatsapp-border focus:ring-whatsapp-green focus:border-whatsapp-green"
+            className="pl-10 py-3 border-whatsapp-border focus:ring-whatsapp-green focus:border-whatsapp-green rounded-lg"
           />
         </div>
       </div>
@@ -70,7 +70,18 @@ export default function ChatSidebar({
       <div className="flex-1 overflow-y-auto chat-scroll">
         {displayItems.length === 0 ? (
           <div className="p-8 text-center text-whatsapp-text-secondary">
-            {searchQuery ? "No users found" : "No conversations yet"}
+            <div className="mb-4">
+              <Search className="w-12 h-12 mx-auto mb-3 text-whatsapp-text-secondary opacity-50" />
+            </div>
+            <h4 className="font-medium mb-2 text-whatsapp-text">
+              {searchQuery ? "No users found" : "No conversations yet"}
+            </h4>
+            <p className="text-sm">
+              {searchQuery 
+                ? "Try searching for a different username" 
+                : "Search for users above to start your first conversation"
+              }
+            </p>
           </div>
         ) : (
           displayItems.map((item) => (
