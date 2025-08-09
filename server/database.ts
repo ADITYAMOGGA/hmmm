@@ -168,8 +168,11 @@ export class DatabaseStorage implements IStorage {
 
   async getConversations(userId: string): Promise<any[]> {
     try {
+      console.log(`📝 Getting conversations for user: ${userId}`);
+      
       // Get friends first to include them in conversations
       const friends = await this.getFriends(userId);
+      console.log(`👥 Found ${friends.length} friends for user ${userId}`);
       
       // Get conversations where user is participant
       const { data: convs, error } = await supabase
@@ -183,17 +186,31 @@ export class DatabaseStorage implements IStorage {
         return [];
       }
 
+      console.log(`💬 Found ${convs?.length || 0} conversations for user ${userId}`);
+
       const result = [];
       const conversationParticipants = new Set();
       
       // Process existing conversations
       for (const conv of convs || []) {
+        // Determine who is the OTHER user (not the current user)
         const otherId = conv.participant1_id === userId ? conv.participant2_id : conv.participant1_id;
-        if (!otherId) continue;
+        
+        console.log(`🔍 Conv ${conv.id}: participant1=${conv.participant1_id}, participant2=${conv.participant2_id}, currentUser=${userId}, otherId=${otherId}`);
+        
+        if (!otherId || otherId === userId) {
+          console.log(`⚠️ Skipping conversation ${conv.id} - invalid otherId: ${otherId}`);
+          continue;
+        }
         
         conversationParticipants.add(otherId);
         const otherUser = await this.getUser(otherId);
-        if (!otherUser) continue;
+        if (!otherUser) {
+          console.log(`⚠️ Could not find user ${otherId}`);
+          continue;
+        }
+
+        console.log(`✅ Adding conversation with user: ${otherUser.username} (${otherUser.id})`);
 
         // Get last message if exists
         let lastMessage = undefined;
@@ -233,6 +250,7 @@ export class DatabaseStorage implements IStorage {
       // Add friends without conversations to the list
       for (const friend of friends) {
         if (!conversationParticipants.has(friend.id)) {
+          console.log(`➕ Adding friend without conversation: ${friend.username} (${friend.id})`);
           result.push({
             id: `friend-${friend.id}`, // Temporary ID for friends without conversations
             participant: {
@@ -248,6 +266,7 @@ export class DatabaseStorage implements IStorage {
         }
       }
 
+      console.log(`📋 Returning ${result.length} total conversations for user ${userId}`);
       return result;
     } catch (error) {
       console.error('Failed to get conversations:', error);
