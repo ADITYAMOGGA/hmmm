@@ -41,6 +41,7 @@ export default function Settings({ user, onBack }: SettingsProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [activeSection, setActiveSection] = useState("profile");
+  const [processedRequests, setProcessedRequests] = useState<{[key: string]: 'accepted' | 'rejected'}>({});
 
   // Fetch user profile
   const { data: profile, isLoading: profileLoading } = useQuery<UserProfile>({
@@ -241,6 +242,8 @@ export default function Settings({ user, onBack }: SettingsProps) {
   };
 
   const handleRespondToFriendRequest = (requestId: string, accept: boolean) => {
+    // Update UI immediately to show feedback
+    setProcessedRequests(prev => ({ ...prev, [requestId]: accept ? 'accepted' : 'rejected' }));
     respondToFriendRequestMutation.mutate({ requestId, accept });
   };
 
@@ -771,21 +774,33 @@ export default function Settings({ user, onBack }: SettingsProps) {
                               </div>
                             </div>
                             <div className="flex gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleRespondToFriendRequest(request.id, false)}
-                                disabled={respondToFriendRequestMutation.isPending}
-                              >
-                                Reject
-                              </Button>
-                              <Button
-                                size="sm"
-                                onClick={() => handleRespondToFriendRequest(request.id, true)}
-                                disabled={respondToFriendRequestMutation.isPending}
-                              >
-                                Accept
-                              </Button>
+                              {processedRequests[request.id] ? (
+                                <div className={`px-4 py-2 rounded-lg text-sm font-medium ${
+                                  processedRequests[request.id] === 'accepted' 
+                                    ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' 
+                                    : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
+                                }`}>
+                                  {processedRequests[request.id] === 'accepted' ? 'Accepted' : 'Rejected'}
+                                </div>
+                              ) : (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleRespondToFriendRequest(request.id, false)}
+                                    disabled={respondToFriendRequestMutation.isPending}
+                                  >
+                                    Reject
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleRespondToFriendRequest(request.id, true)}
+                                    disabled={respondToFriendRequestMutation.isPending}
+                                  >
+                                    Accept
+                                  </Button>
+                                </>
+                              )}
                             </div>
                           </div>
                         ))}

@@ -564,9 +564,11 @@ export class DatabaseStorage implements IStorage {
         throw error;
       }
 
-      // If accepted, create the friendship
+      // If accepted, create the friendship and conversation
       if (accept) {
         await this.createFriendship(requestData.sender_id, requestData.receiver_id);
+        // Create conversation so friends appear in chat list immediately
+        await this.createOrGetConversation(requestData.sender_id, requestData.receiver_id);
       }
     } catch (error) {
       console.error('Failed to respond to friend request:', error);
