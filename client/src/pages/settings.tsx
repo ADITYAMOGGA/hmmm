@@ -208,8 +208,8 @@ export default function Settings({ user, onBack }: SettingsProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/friends/requests/count"] });
       queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
       queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications/unread-count"] });
       toast({ title: "Friend request responded" });
     },
     onError: () => {

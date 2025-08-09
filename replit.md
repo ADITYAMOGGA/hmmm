@@ -18,6 +18,13 @@ Real-time notifications: Friend requests should be received instantly and live.
 - ✓ Added notification system for friend request alerts
 - ✓ Optimized query invalidation for instant UI updates
 
+## Real-Time Friend Request System (August 2025)
+- ✓ Friend requests now received instantly with 2-second polling
+- ✓ Live notification badges in header showing friend request count
+- ✓ Accept/reject buttons working with proper friendship creation
+- ✓ Real-time UI updates across all components after actions
+- ✓ Comprehensive query cache invalidation for immediate updates
+
 # System Architecture
 
 ## Frontend Architecture
